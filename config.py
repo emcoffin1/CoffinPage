@@ -1,0 +1,101 @@
+from imports import os, logging, Path
+from dotenv import load_dotenv
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[0]
+ASSET_ROOT = PROJECT_ROOT / "assets"
+
+load_dotenv()
+
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL),
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+
+LOGGER = logging.getLogger("CoffinLogger")
+
+SENSOR_SETTINGS = [
+    ["Bedroom", "yellow", False],
+    ["Kitchen", "green", False],
+    ["Living Room", "cyan", False],
+    ["Server", "orange", False],
+]
+RETENTION_SECONDS = 15
+CARD_COLUMNS = 4
+CARD_WIDTH = "10rem"
+
+DECO_REQUEST_TIMEOUT_SECONDS = 5
+DECO_HOST = os.environ.get("DECO_HOST").strip().rstrip("/")
+DECO_PASSWORD = os.environ.get("DECO_PASSWORD")
+DECO_USERNAME = os.environ.get("DECO_USERNAME", "admin").strip() or "admin"
+TAILSCALE_API = os.environ.get("TAILSCALE_API")
+NETWORK_RESFRESH_RATE_S = 60 * 1
+NETWORK_ICON_PX = 20
+
+LAT = os.environ.get("LATITUDE")
+LON = os.environ.get("LONGITUDE")
+WEATHER_INTERVAL = os.environ.get("WEATHER_UPDATE_INTERVAL_SEC")
+
+WEATHER_CODES = {
+    0:  ["Clear sky", "clear-day", "clear-night", "wi-day-sunny", "wi-night-clear"],
+    1:  ["Mainly clear", "mostly-clear-day", "mostly-clear-night", "wi-day-sunny", "wi-night-clear"],
+    2:  ["Partly cloudy", "partly-cloudy-day", "partly-cloudy-night", "wi-day-cloudy", "wi-night-alt-cloudy"],
+    3:  ["Overcast", "overcast", "overcast", "wi-cloudy", "wi-cloudy"],
+
+    45: ["Fog", "fog-day", "fog-night", "wi-day-fog", "wi-night-fog"],
+    48: ["Rime fog", "fog-day", "fog-night", "wi-day-fog", "wi-night-fog"],
+
+    51: ["Light drizzle", "drizzle", "drizzle", "wi-sprinkle", "wi-sprinkle"],
+    53: ["Moderate drizzle", "drizzle", "drizzle", "wi-sprinkle", "wi-sprinkle"],
+    55: ["Dense drizzle", "drizzle", "drizzle", "wi-sprinkle", "wi-sprinkle"],
+    56: ["Freezing drizzle", "sleet", "sleet", "wi-rain-mix", "wi-rain-mix"],
+    57: ["Freezing drizzle", "sleet", "sleet", "wi-rain-mix", "wi-rain-mix"],
+
+    61: ["Slight rain", "partly-cloudy-day-rain", "partly-cloudy-night-rain", "wi-day-rain", "wi-night-alt-rain"],
+    63: ["Moderate rain", "rain", "rain", "wi-rain", "wi-rain"],
+    65: ["Heavy rain", "extreme-rain", "extreme-rain", "wi-rain", "wi-rain"],
+    66: ["Freezing rain", "sleet", "sleet", "wi-rain-mix", "wi-rain-mix"],
+    67: ["Freezing rain", "sleet", "sleet", "wi-rain-mix", "wi-rain-mix"],
+
+    71: ["Slight snow", "partly-cloudy-day-snow", "partly-cloudy-night-snow", "wi-day-snow", "wi-night-alt-snow"],
+    73: ["Moderate snow", "snow", "snow", "wi-snow", "wi-snow"],
+    75: ["Heavy snow", "snow", "snow", "wi-snow", "wi-snow"],
+    77: ["Snow grains", "snow", "snow", "wi-snow", "wi-snow"],
+
+    80: ["Slight rain showers", "partly-cloudy-day-rain", "partly-cloudy-night-rain", "wi-day-showers", "wi-night-alt-showers"],
+    81: ["Moderate rain showers", "rain", "rain", "wi-showers", "wi-showers"],
+    82: ["Heavy rain showers", "extreme-rain", "extreme-rain", "wi-showers", "wi-showers"],
+
+    85: ["Slight snow showers", "partly-cloudy-day-snow", "partly-cloudy-night-snow", "wi-day-snow", "wi-night-alt-snow"],
+    86: ["Heavy snow showers", "snow", "snow", "wi-snow", "wi-snow"],
+
+    95: ["Thunderstorm", "thunderstorms-day", "thunderstorms-night", "wi-day-thunderstorm", "wi-night-alt-thunderstorm"],
+    96: ["Thunderstorm with hail", "thunderstorms-day-hail", "thunderstorms-night-hail", "wi-day-storm-showers", "wi-night-alt-storm-showers"],
+    99: ["Thunderstorm with heavy hail", "thunderstorms-extreme", "thunderstorms-extreme", "wi-storm-showers", "wi-storm-showers"]
+}
+
+def weather_html(link: str, size: str = "3rem"):
+    return f'<i class="wi {link}" style="font-size: {size};"></i>'
+
+def meteocon_image(icon: str):
+    return f'/meteocons/fill/{icon}.svg'
+
+def card_width(units:float, gaps:float) -> str:
+    return f'calc({units} * {CARD_WIDTH} + {gaps} * 1rem)'
+
+
+# x = sensor card
+# y = weather_card item
+
+# x + x + gap
+# y + y + y + gap/2 + gap/2
+
+# 2x + gap
+# 3y + gap
+
+# 2x + gap = 3y + gap
+# 2x = 3y
+
+#y = 2/3x
