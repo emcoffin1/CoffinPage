@@ -1,5 +1,5 @@
-from imports import LOGGER, Path, SMBus, time, asyncio, run
-from config import SENSORS, i2c_available, I2C_ADDRESS, I2C_BUS, WEATHER_INTERVAL
+from imports import Path, SMBus, time, asyncio, run
+from config import LOGGER, i2c_available, I2C_ADDRESS, I2C_BUS, WEATHER_INTERVAL
 from objects.app_objects import SENSORS, WEATHERCARD
 
 
@@ -121,7 +121,7 @@ async def i2c_temperature_loop():
         await asyncio.sleep(30)
 
 async def weather_update():
-    WEATHERCARD.pull_weather()
+    await run.io_bound(WEATHERCARD.pull_weather)
     while True:
-        WEATHERCARD.pull_weather()
         await asyncio.sleep(WEATHER_INTERVAL)
+        await run.io_bound(WEATHERCARD.pull_weather)

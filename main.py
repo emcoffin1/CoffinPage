@@ -120,7 +120,7 @@ ui.add_head_html("""
 #     for i in SENSOR_SETTINGS
 # ]
 # WEATHERCARD = WeatherCard("Outside", "purple", True)
-WEATHERCARD.pull_weather()
+# WEATHERCARD.pull_weather()
 
 
 
