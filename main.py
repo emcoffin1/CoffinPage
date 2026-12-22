@@ -1,7 +1,7 @@
-from imports import ui, run, app, background_tasks, webcolors, Path
+from imports import ui, run, app, background_tasks, webcolors, Path, SMBus, time
 from config import (
     LOGGER, CARD_COLUMNS, SENSOR_SETTINGS, NETWORK_RESFRESH_RATE_S, WEATHER_INTERVAL,
-    CARD_WIDTH, card_width 
+    CARD_WIDTH, card_width, i2c_available, I2C_BUS, I2C_ADDRESS
     )
 import traceback
 from objects import TempCard, NetworkManager, DeviceCard, WeatherCard
@@ -164,6 +164,52 @@ def read_server_temperature():
         LOGGER.exception("Unable to read server temp")
         return None
 
+def read_i2c_temp() -> float:
+    """Read the I2C temp, only works on Raspberry PI"""
+    if i2c_available():
+        return
+
+    with SMBus(I2C_BUS) as bus:
+        chip_id = bus.read_byte_data(I2C_ADDRESS, 0xD0)
+        if chip_id != 0x58:
+            raise OSError(f"Unexpected BMP280 chip id: {hex(chip_id)}")
+
+        calibration = bus.read_i2c_block_data(
+            I2C_ADDRESS, 0x88, 6
+        )
+
+        dig_t1 = int.from_bytes(bytes(calibration[0:2]), 'little')
+        dig_t2 = int.from_bytes(bytes(calibration[2:4]), 'little', signed=True)
+        dig_t3 = int.from_bytes(bytes(calibration[4:6]), 'little', signed=True)
+
+        # Configure sensor
+        bus.write_byte_data(I2C_ADDRESS, 0xFA, 3)
+
+        time.sleep(0.01)
+
+        # Read raw temp
+        raw = bus.read_i2c_block_data(I2C_ADDRESS, 0xFA, 3)
+        adc_temps = (
+            (raw[0] << 12) |
+            (raw[1] >> 4) |
+            (raw[2] >> 4)
+        )
+
+        # Bosch temp compensation formula
+        var1 = (
+            (adc_temps / 16384.0 - dig_t1 / 1024.0)
+            * dig_t2
+        )
+        var2 = (
+            (adc_temps / 131072.0 - dig_t1 / 8192.0) ** 2
+        ) * dig_t3
+
+        temp_c = (var1 + var2) / 5120.0
+
+        return round(temp_c, 2)
+
+
+
 async def temperature_validity_loop():
     while True:
         try:
@@ -181,11 +227,18 @@ async def temperature_validity_loop():
 async def server_temperature_loop():
     while True:
         temperature = await run.io_bound(read_server_temperature)
-
+        
         if temperature is not None:
             update_temperature("Server", temperature)
         await asyncio.sleep(30)
 
+async def i2c_temperature_loop():
+    while True:
+        temperature = await run.io_bound(read_i2c_temp)
+
+        if temperature is not None:
+            update_temperature('Bedroom', temperature)
+        await asyncio.sleep(30)
 
 async def weather_update():
     while True:
@@ -368,13 +421,18 @@ def start_background_tasks():
         name='server-temperature'
     )
 
+    background_tasks.create(
+        i2c_temperature_loop(),
+        name='i2c-temperature'
+    )
+
 @ui.page('/')
 def main_page():
     header()
 
     # Full page structure (top-bottom)
     with ui.column().classes(
-        'w-full min-h-screen items-center p-8 bg-slate-900 text-white'
+        'w-full min-h-screen items-center p-8 pb-24 bg-slate-900 text-white'
     ):
 
         # Homepage label
@@ -410,11 +468,11 @@ def main_page():
 
 
 @ui.page('/network')
-def about():
+def network():
     header()
 
-    with ui.column().classes('w-full min-h-screen items-center p-8 bg-slate-900'):
-        ui.label('About').classes('text-3xl font-bold')
+    with ui.column().classes('w-full min-h-screen items-center p-8 pb-24 bg-slate-900'):
+        ui.label('Network').classes('text-3xl font-bold')
 
         ui.label(
             'This is a demonstration of a multi-page NiceGUI application.'
@@ -492,10 +550,8 @@ def about():
                 # Individual cards
                 device_cards(toggle_device_info, active_device['name'])
 
-    with ui.column().classes(
-        'w-full min-h-screen items-center pb-1 bg-slate-900 text-white'
-    ):
-        navigation('Network')
+
+    navigation('Network')
 
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(title="Coffin Server", host='0.0.0.0', port=8080)

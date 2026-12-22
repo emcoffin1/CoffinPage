@@ -76,6 +76,12 @@ WEATHER_CODES = {
     99: ["Thunderstorm with heavy hail", "thunderstorms-extreme", "thunderstorms-extreme", "wi-storm-showers", "wi-storm-showers"]
 }
 
+I2C_BUS = 1
+I2C_DEVICE = Path(f'/dev/i2c-{I2C_BUS}')
+I2C_BUS = 1
+I2C_ADDRESS = 0x76
+BEDROOM_TEMPERATURE_OFFSET_F = -5.0
+
 def weather_html(link: str, size: str = "3rem"):
     return f'<i class="wi {link}" style="font-size: {size};"></i>'
 
@@ -85,3 +91,5 @@ def meteocon_image(icon: str):
 def card_width(units:float, gaps:float) -> str:
     return f'calc({units} * {CARD_WIDTH} + {gaps} * 1rem)'
 
+def i2c_available() -> bool:
+    return I2C_DEVICE.exists()

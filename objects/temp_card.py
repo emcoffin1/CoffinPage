@@ -52,8 +52,8 @@ class TempCard:
             f'border-2 border-{self.icon_color}-500/50 rounded-[40px] p-6 '
             f'shadow-[0_0_20px_rgba({self.icon_rgba},0.25)] '
             'hover:border-transparent '
-            'hover:shadow-none '
-            ).on('click', lambda: ui.navigate.to('/about')):
+            'hover:shadow-none '):
+            # ).on('click', lambda: ui.navigate.to('/about')):
 
             # Sensor reading
             # self.temp_label = ui.label(str(self.sensor_value)).classes('self-center font-bold text-6xl')
@@ -96,7 +96,6 @@ class TempCard:
         
         # Update temp value
         self.sensor_value = str(round(temp,1))
-        self.temp_label.set_text(self.sensor_value)
 
         # Override invalid timer (sensor reading indicates validity)
         self.invalid_timer_sec = 0
@@ -107,9 +106,12 @@ class TempCard:
         # Save new update time
         self.last_recieved_time = time.monotonic()
 
-        # Reset status labels
-        self.online_icon.visible = True
-        self.offline_icon.visible = False
+        if hasattr(self, 'temp_label'):
+
+            # Reset status labels
+            self.temp_label.set_text(self.sensor_value)
+            self.online_icon.visible = True
+            self.offline_icon.visible = False
 
         
     def enable_disable(self):
@@ -124,6 +126,8 @@ class TempCard:
         Call for asyncio function, checks the validity based on time since last item
         If invalid, increments timer
         """
+        if not hasattr(self, 'offline_icon'):
+            return
         
         # Time since last recieved
         elapsed = time.monotonic() - self.last_recieved_time
