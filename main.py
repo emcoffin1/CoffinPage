@@ -1,12 +1,12 @@
-from imports import ui, run, app, background_tasks, webcolors, Path, SMBus, time
+from imports import ui, run, app, background_tasks, webcolors, Path, SMBus, time, asyncio
 from config import (
     LOGGER, CARD_COLUMNS, SENSOR_SETTINGS, NETWORK_RESFRESH_RATE_S, WEATHER_INTERVAL,
     CARD_WIDTH, card_width, i2c_available, I2C_BUS, I2C_ADDRESS
     )
-import traceback
 from objects import TempCard, NetworkManager, DeviceCard, WeatherCard
-from api import create_esp_router, parse_readings
-import asyncio
+from api import create_esp_router
+from services import update_temperature, temperature_validity_loop, server_temperature_loop, i2c_temperature_loop
+
 
 # ========= #
 # File Init #
@@ -14,14 +14,7 @@ import asyncio
 
 # Weather Icons
 app.add_static_files('/weather-icons', 'assets/weather_icons')
-# ui.add_head_html(
-#     '<link rel="stylesheet" href="/weather-icons/css/weather-icons.min.css">',
-#     shared=True
-# )
-app.add_static_files(
-    '/meteocons',
-    'assets/meteocons'
-)
+app.add_static_files('/meteocons', 'assets/meteocons')
 
 ui.add_head_html("""
     <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
@@ -110,24 +103,13 @@ ui.add_head_html("""
 """, shared=True)
 
 
-# Font
-# ui.add_head_html("""
-#     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-
-#     <style>
-#         body {
-#             font-family: 'Ubuntu', sans-serif;
-#         }
-#     </style>
-# """, shared=True)
-
-
 # ====================== #
 # Network Initialization #
 # ====================== #
 
 NETWORK_MANAGER = NetworkManager()
 DEVICE_INFO = []
+
 
 # =================== #
 # Temp Initialization #
@@ -141,109 +123,6 @@ WEATHERCARD = WeatherCard("Outside", "purple", True)
 WEATHERCARD.pull_weather()
 
 
-
-def update_temperature(sensor_name: str, temperature: float):
-    for sensor in SENSORS:
-        if sensor.sensor_name == sensor_name:
-            sensor.update(temperature)
-            return True
-
-    LOGGER.warning(f"Recieved temp for unkown sensor: {sensor_name}")
-
-    return False
-
-def read_server_temperature():
-    """Read raspberry pi cpu temp and return Fahrenheit"""
-    try:
-        temp_c = float(
-            Path('/sys/class/thermal/thermal_zone0/temp').read_text()
-        ) / 1000
-        return round(temp_c * 9 / 5 + 32, 1)
-
-    except (OSError, ValueError):
-        LOGGER.exception("Unable to read server temp")
-        return None
-
-def read_i2c_temp() -> float:
-    """Read the I2C temp, only works on Raspberry PI"""
-    if i2c_available():
-        return
-
-    with SMBus(I2C_BUS) as bus:
-        chip_id = bus.read_byte_data(I2C_ADDRESS, 0xD0)
-        if chip_id != 0x58:
-            raise OSError(f"Unexpected BMP280 chip id: {hex(chip_id)}")
-
-        calibration = bus.read_i2c_block_data(
-            I2C_ADDRESS, 0x88, 6
-        )
-
-        dig_t1 = int.from_bytes(bytes(calibration[0:2]), 'little')
-        dig_t2 = int.from_bytes(bytes(calibration[2:4]), 'little', signed=True)
-        dig_t3 = int.from_bytes(bytes(calibration[4:6]), 'little', signed=True)
-
-        # Configure sensor
-        bus.write_byte_data(I2C_ADDRESS, 0xFA, 3)
-
-        time.sleep(0.01)
-
-        # Read raw temp
-        raw = bus.read_i2c_block_data(I2C_ADDRESS, 0xFA, 3)
-        adc_temps = (
-            (raw[0] << 12) |
-            (raw[1] >> 4) |
-            (raw[2] >> 4)
-        )
-
-        # Bosch temp compensation formula
-        var1 = (
-            (adc_temps / 16384.0 - dig_t1 / 1024.0)
-            * dig_t2
-        )
-        var2 = (
-            (adc_temps / 131072.0 - dig_t1 / 8192.0) ** 2
-        ) * dig_t3
-
-        temp_c = (var1 + var2) / 5120.0
-
-        return round(temp_c, 2)
-
-
-
-async def temperature_validity_loop():
-    while True:
-        try:
-            for sensor in SENSORS:
-                sensor._check_if_valid()
-
-            WEATHERCARD.update_timer()
-
-        except Exception:
-            LOGGER.exception("Temp validity check failed")
-
-        await asyncio.sleep(1)
-
-
-async def server_temperature_loop():
-    while True:
-        temperature = await run.io_bound(read_server_temperature)
-        
-        if temperature is not None:
-            update_temperature("Server", temperature)
-        await asyncio.sleep(30)
-
-async def i2c_temperature_loop():
-    while True:
-        temperature = await run.io_bound(read_i2c_temp)
-
-        if temperature is not None:
-            update_temperature('Bedroom', temperature)
-        await asyncio.sleep(30)
-
-async def weather_update():
-    while True:
-        WEATHERCARD.pull_weather()
-        await asyncio.sleep(WEATHER_INTERVAL)
 
 # ================== # 
 # API Initializaiton #
