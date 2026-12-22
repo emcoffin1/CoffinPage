@@ -311,7 +311,7 @@ def device_info(device, on_close):
 
 
 def header():
-    with ui.header().classes('items-center justify-between'):
+    with ui.header().classes('items-center justify-between bg-[#171717]/90 backdrop-blur-lg '):
         ui.label("Coffin Web Server").classes('text-xl font-bold')
 
         # with ui.row():
@@ -491,8 +491,11 @@ def about():
 
                 # Individual cards
                 device_cards(toggle_device_info, active_device['name'])
-        
-    navigation('Network')
+
+    with ui.column().classes(
+        'w-full min-h-screen items-center pb-1 bg-slate-900 text-white'
+    ):
+        navigation('Network')
 
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(title="Coffin Server", host='0.0.0.0', port=8080)
