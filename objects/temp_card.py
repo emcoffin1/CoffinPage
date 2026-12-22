@@ -284,84 +284,86 @@ class WeatherCard:
             'hover:border-transparent hover:shadow-none '
         ) as self.weather_card:
 
-            # Split into 4(?) columns
+            # Header
             with ui.row().classes(
-                'weather-layout w-full h-full items-stretch flex-wrap '
-                ''
-                ):
-                
-                # Current Condition Image (1st column)                
-                with ui.column().style(f'min-width: {card_width(2/3,0)}').classes(
-                    'items-center '
-                    'justify-between gap-0 flex-1 '
-                    f'shrink-0'
-                ):
+                'w-full items-center justify-between p-1'
+            ):
+                ui.label('Weather').classes('text-white text-2xl font-bold')
+                self.updated_at = ui.label(text="-").classes('text-xs text-white-200')
+                                    
 
-                    
-                    # 1 for day 2 for night
-                    is_day = 1 if bool(self.c_df['is_day']) else 2
-                    
-                    icon = meteocon_image(self.c_df['weather_code'][is_day])
-                    ui.image(icon).classes('weather-icon text-2xl')
+            # Grid
+            with ui.element('div').classes('weather-grid'):    
 
-                    self.updated_at = ui.label(text="-").classes('text-xs text-white-200')
-                
-
-                # 2nd column, current temp and icon
-                with ui.column().style(f'min-width: {card_width(2/3,0)}').classes(
-                    'pt-1 gap-0 justify-start @container '
-                    f'flex-1 shrink-0 '
-                    ):
-                    # Temp Label
-                    self.cur_temp = ui.label(text=f"{self.c_df['temperature']:.0f}F").style(
-                        'font-size: 40cqw; font-weight: bold;'
-                    ).classes('max-w-full')
-                    # Current condition
-                    self.cur_cond = ui.label(text=self.c_df["weather_code"][0]).style('font-size: 30cqw;').classes(
-                        'text-zinc-400 text-lg '
-                    )
-                    # Feels like temp
-                    self.cur_feels = ui.label(text=f'Feels Like: {self.c_df["apparent_temp"]:.0f}{self.degF}').style(
-                        'font-size: 10cqw;'
-                    )
-                                        
-
-
-                # 3rd column, current extra conditions
-                with ui.column().style(f'min-width: {card_width(2/3,0)}; font-size: 5cqw;').classes(
-                    'p-2 gap-0 justify-between '
-                    f'flex-1 items-center '
-                    'shrink-0'
+                # Split into 4(?) cards
+                with ui.card().classes(
+                    'weather-panel'
                     ):
                     
-                    #highlow
-                    with ui.row().classes(f'items-center gap-1 h-10 w-full flex-nowrap'):
-                        ui.html('<i class="wi wi-direction-up"></i>').classes()
-                        self.d_high = ui.label(text=int(self.d_df['temperature_max'][0])).classes()
-                        ui.html('<i class="wi wi-direction-down"></i>')
-                        self.d_low = ui.label(text=int(self.d_df['temperature_min'][0])).classes()
-                                                
-                    #humidity
-                    with ui.row().classes(f'items-center gap-1 h-10 w-full flex-nowrap'):
-                        ui.html('<i class="wi wi-humidity"></i>').classes()
-                        self.cur_humidity = ui.label(text=f'{self.c_df["humidity"]}%').classes('')
+                    # Current Condition Image (1st column)                
+                    with ui.row().classes(
+                        'w-full h-full items-center justify-center gap-0 flex-wrap'
+                    ):
 
-                    #preci
-                    with ui.row().classes(f'items-center gap-1 h-10 w-full flex-nowrap'):
-                        ui.html('<i class="wi wi-rain"></i>')
-                        self.cur_precipitation = ui.label(text=f'{self.c_df['precipitation']}%').classes('')
                         
-                                        
+                        # 1 for day 2 for night
+                        is_day = 1 if bool(self.c_df['is_day']) else 2
+                        
+                        icon = meteocon_image(self.c_df['weather_code'][is_day])
+                        ui.image(icon).classes('weather-icon')
 
-                # 4th column, split into hourly and daily weathers
-                with ui.column().classes(
-                    'gap-1 flex-1 h-full '
-                    'flex-1 min-w-max p-2'
-                    ):
+                        with ui.column().classes('flex-nowrap justify-center items-center'):
+                            # Temp Label
+                            self.cur_temp = ui.label(text=f"{self.c_df['temperature']:.0f}F").classes(
+                                'weather-temp text-white'
+                                )
+                            
+                            # Feels like temp
+                            self.cur_feels = ui.label(text=f'Feels Like {self.c_df["apparent_temp"]:.0f}{self.degF}').classes(
+                                'weather-subtext text-slate-400'
+                            )
+                        
+
+                    # # 2nd column, current temp and icon
+                    # with ui.column().style(f'min-width: {card_width(2/3,0)}').classes(
+                    #     'pt-1 gap-0 justify-start @container '
+                    #     f'flex-1 shrink-0 '
+                    #     ):
+                    #     # Current condition
+                    #     self.cur_cond = ui.label(text=self.c_df["weather_code"][0]).style('font-size: 30cqw;').classes(
+                    #         'text-zinc-400 text-lg '
+                    #     )
+                        
+                                            
+
+                with ui.card().classes('weather-panel'):
+                    # 2nd column, current extra conditions
+                    with ui.column().classes(
+                        'w-full justify-center gap-3'
+                        ):
+                        
+                        #highlow
+                        with ui.row().classes('w-full justify-center items-center flex-nowrap'):
+                            text_hl = f"{int(self.d_df['temperature_max'][0])}/{int(self.d_df['temperature_min'][0])}"
+                            self.high_low = ui.label(text=text_hl).classes('weather-metric-value ')
+                                                    
+                        #humidity
+                        with ui.row().classes(f'w-full justify-center items-center flex-nowrap'):
+                            ui.html('<i class="wi wi-humidity"></i>').classes()
+                            self.cur_humidity = ui.label(text=f'{self.c_df["humidity"]}%').classes('weather-metric-value')
+
+                        #preci
+                        with ui.row().classes(f'w-full justify-center items-center flex-nowrap'):
+                            ui.html('<i class="wi wi-rain"></i>')
+                            self.cur_precipitation = ui.label(text=f'{self.c_df['precipitation']}%').classes('weather-metric-value')
+                            
+                                            
+
+                with ui.card().classes('weather-panel'):
+                    # 3rd column, split into hourly and daily weathers
                     # Top row, hourly
                     with ui.row().classes(
-                        'w-full h-20 shrink-0 gap-1 flex-nowrap '
-                        ''
+                        'w-full min-w-0 justify-center items-center flex-wrap'
                         ) as self.hourly_cards:
                         
                         # Make cards for 6 hours
@@ -370,16 +372,16 @@ class WeatherCard:
                         next_sunrise = self.d_df['sunrise'].iloc[1]
                         for i in range(6):
                             with ui.element('div').classes(
-                                'flex flex-col flex-1 min-w-max h-full '
-                                'items-center justify-between p-1 shrink-0 '
-                                'bg-[#242424] text-white rounded-lg border border-white-200'
+                                'flex flex-col flex-1 min-w-[60px] max-w-[60px] '
+                                'items-center justify-between p-2 '
+                                'bg-[#242424] text-white rounded-lg border border-slate-700'
                             ):
                                 if i == 0:
                                     time = "Now"
                                 else:
                                     time = self.h_df['display_time'].iloc[i]
                                 # Time
-                                ui.label(text=time).classes('text-[10px] leading-none')
+                                ui.label(text=time).classes('forecast-text leading-none')
 
                                 # Weather Code
                                 this_time = self.h_df['time'].iloc[i]
@@ -388,27 +390,27 @@ class WeatherCard:
                                     or this_time >= next_sunrise
                                     ) else 4
                                 icon = weather_html(self.h_df['weather_code'].iloc[i][is_day], "2rem")
-                                ui.html(icon).classes('m-0 p-0 leading-none')
+                                ui.html(icon).classes('my-2 px-1 leading-none')
 
                                 # Temp
-                                ui.label(text=f"{self.h_df['temperature'].iloc[i]:.0f}{self.degF}").classes('text-[10px] leading-none')
+                                ui.label(text=f"{self.h_df['temperature'].iloc[i]:.0f}{self.degF}").classes('forecast-text leading-none')
 
 
-
+                with ui.card().classes('weather-panel'):
                     # Bottom row, daily
                     with ui.row().classes(
-                        'w-full h-20 shrink-0 gap-1 flex-nowrap '
+                        'w-full min-w-0 justify-center items-center flex-wrap'
                         ) as self.daily_cards:
                         # Make cards for 3 days
                         
                         for i in range(1,7):
                             with ui.element('div').classes(
-                                'flex flex-col flex-1 min-w-max h-full '
-                                'items-center justify-between p-1 shrink-0 '
-                                'bg-[#242424] text-white rounded-lg border border-white-200'
+                                'flex flex-col flex-1 min-w-[60px] max-w-[60px] '
+                                'items-center justify-between p-2 '
+                                'bg-[#242424] text-white rounded-lg border border-slate-700'
                             ):
                                 # Time
-                                ui.label(text=self.d_df['display_time'].iloc[i]).classes('text-[10px] leading-none')
+                                ui.label(text=self.d_df['display_time'].iloc[i]).classes('forecast-text leading-none')
 
                                 # Weather Code
                                 this_time = self.h_df['time'].iloc[i]
@@ -417,14 +419,14 @@ class WeatherCard:
                                     or this_time >= next_sunrise
                                     ) else 4
                                 icon = weather_html(self.d_df['weather_code'].iloc[i][is_day], "2rem")
-                                ui.html(icon).classes('m-0 p-0 leading-none')
+                                ui.html(icon).classes('my-2 px-1 leading-none')
 
                                 # Temp
-                                ui.label(text=f"{self.d_df['temperature_max'].iloc[i]:.0f}{self.degF}").classes('text-[10px] leading-none')
+                                ui.label(text=f"{self.d_df['temperature_max'].iloc[i]:.0f}{self.degF}").classes('forecast-text leading-none')
 
 
-        self.card_exists = True
-                
+            self.card_exists = True
+                    
 
     def update_timer(self):
         if self.card_exists:

@@ -1,4 +1,4 @@
-from imports import os, time, ui
+from imports import os, time, ui, webcolors
 import http.client, json
 import pandas as pd
 from uuid import uuid1
@@ -299,18 +299,22 @@ class DeviceCard:
         self.dev_i = self._remove_nan(device_info=device_info)
     
         
-    def card(self):
-        
+    def card(self, on_click):
+        color = 'slategray'
+        r,g,b = webcolors.name_to_rgb(color)
         with ui.card().classes(
-            'w-full max-w-5xl '
+            'w-full p-6 '
             'bg-[#171717] text-white '
-            'border-1 border-white rounded-[40px] '
-            'shadow-none p-6'
-        ):
+            f'border-1 border-{color}-200 rounded-[40px] '
+            f'shadow-[0_0_20px_rgba({r},{g},{b},0.25)] '
+            'hover:shadow-none '
+            'hover:border-transparent '       
+            'cursor-pointer '         
+        ) as card:
 
             #  Main card header
             with ui.column().classes(
-                'w-full justify-between items-center cursor-pointer'
+                'w-full justify-between items-center'
             ) as header:
 
                 ui.label(self.dev_i['name']).classes(
@@ -347,36 +351,8 @@ class DeviceCard:
                     self.tail_img.visible = 'tail_ip' in self.dev_i
 
 
-            with ui.column().classes(
-                'w-full gap-4 pt-6'
-            ) as details:
-
-                ui.element('div').classes(
-                    'w-full h-px bg-white/30'
-                )
-                self.detail_labels = {}
-                for label, value in self.dev_i.items():
-                    with ui.row().classes(
-                        'w-full items-center gap-4'
-                    ):
-                        
-                        ui.label(f"{label}:").classes(
-                            'text-m font-bold'
-                        )
-                        self.detail_labels[label] = ui.label(str(value)).classes(
-                            'text-m font-bold'
-                        )
-
-
-
-
-            # Init collapsed
-            details.visible = False
-
-            def toggle_details():
-                details.visible = not details.visible
-
-            header.on('click', toggle_details)
+        # Init collapsed
+        card.on('click', lambda:on_click(self.dev_i))
 
 
     def update_card(self, device_info):
@@ -404,16 +380,6 @@ class DeviceCard:
         self.tail_img.style(shadow)
         self.tail_img.visible = 'tail_ip' in self.dev_i
 
-
-        # Update the text
-        # Need to change to handle new and removed items
-        for label, value in self.dev_i.items():
-            if label in self.detail_labels:
-                self.detail_labels[label].set_text(str(value))
-
-
-
-        
 
     def _conn_status(self):
         """

@@ -1,4 +1,4 @@
-from imports import ui, run, app, background_tasks
+from imports import ui, run, app, background_tasks, webcolors
 from config import (
     LOGGER, CARD_COLUMNS, SENSOR_SETTINGS, NETWORK_RESFRESH_RATE_S, WEATHER_INTERVAL,
     CARD_WIDTH, card_width 
@@ -14,34 +14,111 @@ import asyncio
 
 # Weather Icons
 app.add_static_files('/weather-icons', 'assets/weather_icons')
-ui.add_head_html(
-    '<link rel="stylesheet" href="/weather-icons/css/weather-icons.min.css">',
-    shared=True
-)
+# ui.add_head_html(
+#     '<link rel="stylesheet" href="/weather-icons/css/weather-icons.min.css">',
+#     shared=True
+# )
 app.add_static_files(
     '/meteocons',
     'assets/meteocons'
 )
 
 ui.add_head_html("""
+    <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/weather-icons/css/weather-icons.min.css">
     <style>
-    .weather-icon svg * {
-        animation-duration: 15s !important;
+
+    body {
+                font-family: 'Ubuntu', sans-serif;
+            }
+
+    .device-grid {
+        display: grid;
+        grid-template-columns: repeat(2,minmax(0,1fr));
+        grid-template-rows: auto;
     }
+
+    .weather-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto;
+        gap: 12px;
+        width: 100%;
+        align-items: stretch;
+    }
+
+    .weather-panel {
+        min-width: 0;
+        min-height: 0;
+        height: auto;
+        container-type: inline-size;
+
+        background: #202b3d;
+        border: 1px solid #334155;
+        border-radius: 16px;
+        padding: 16px;
+    }
+            
+    .weather-icon {
+        width: clamp(2rem, 40cqi, 40rem);
+        height: auto;
+        object-fit: contain;
+    }
+
+    .weather-temp {
+        font-size: clamp(2rem, 15cqi, 4rem);
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .weather-description {
+        font-size: clamp(0.8rem, 5cqi, 1.25rem);
+    }
+
+    .weather-subtext {
+        font-size: clamp(0.65rem, 3.5cqi, 1.9rem);
+    }
+
+    .forecast-heading {
+        font-size: clamp(0.8rem, 4cqi, 1.1rem);
+        font-weight: 600;
+    }
+
+    .forecast-icon {
+        font-size: clamp(1rem, 6cqi, 1.6rem);
+        line-height: 1.2;
+    }
+
+    .forecast-text {
+        font-size: clamp(0.65rem, 3.2cqi, 0.9rem);
+        white-space: nowrap;
+    }
+
+    .weather-metric-value {
+        font-size: clamp(0.85rem, 5cqi, 3rem);
+        font-weight: 600;
+    }
+
+    @media (max-width: 650px) {
+        .weather-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
     </style>
 """, shared=True)
 
 
 # Font
-ui.add_head_html("""
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+# ui.add_head_html("""
+#     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 
-    <style>
-        body {
-            font-family: 'Ubuntu', sans-serif;
-        }
-    </style>
-""", shared=True)
+#     <style>
+#         body {
+#             font-family: 'Ubuntu', sans-serif;
+#         }
+#     </style>
+# """, shared=True)
 
 
 # ====================== #
@@ -145,16 +222,70 @@ async def network_refresh_loop():
         await asyncio.sleep(NETWORK_RESFRESH_RATE_S)
 
 @ui.refreshable
-def device_cards():
+def device_cards(on_click, selected_device=None):
     # Display network devices
     if not DEVICE_INFO:
         ui.label('Loading network devices...')
 
     else:
-        with ui.grid(columns=CARD_COLUMNS).classes('gap-2 p-3'):
+        with ui.element('div').classes(
+            'grid w-full gap-2 p-3 '
+            'grid-cols-[repeat(auto-fit,minmax(145px,1fr))]'
+            ):
             for device in DEVICE_INFO:
-                if device.is_visible:
-                    device.card()
+                if (device.is_visible and device.dev_i['name'] != selected_device):
+                    device.card(on_click)
+
+def device_info(device, on_close):
+    """Generates additional info for cards"""
+
+    # Content breakdown
+    name = device['name']
+
+    wired_up = device['wired_ip'] if 'wired_ip' in device else None
+    wired_max = device['wired_mac'] if 'wired_mac' in device else None
+
+    wireless_ip = device['wireless_ip'] if 'wireless_ip' in device else None
+    wireless_mac = device['wireless_mac'] if 'wireless_mac' in device else None
+
+    tail_ip = device['tail_ip'] if 'tail_ip' in device else None
+
+    up = device['up'] if 'up' in device else None
+    down = device['down'] if 'down' in device else None
+
+    color = 'slategray'
+    r,g,b = webcolors.name_to_rgb(color)
+                
+    # Build card
+    with ui.card().classes(
+        'w-full bg-[#171717] text-white '
+        f'border-1 border-{color}-200 rounded-[40px] '
+        f'shadow-[0_0_20px_rgba({r},{g},{b},0.25)] '
+        'hover:shadow-none '
+        'hover:border-transparent '       
+        'cursor-pointer '
+        ) as info_card:
+        with ui.row().classes('w-full flex-nowrap gap-2 items-stretch'):
+            # Left column: name, up, down
+            with ui.column().classes('w-1/2 justify-start items-start'):
+                ui.label(text=name).classes("text-slategray text-3xl")
+                ui.separator().classes('w-3/4 bg-slate-500').style('height: 1px')
+
+                with ui.row().classes("w-full"):
+                    ui.label(text=f'UP: {up}mbps').classes('text-white text-l')
+                    ui.label(text=f'DOWN: {down}mbps').classes('text-white text-l')
+
+            # Vertical separator
+            ui.separator().props('vertical').style(
+                'width: 1px; align-self: stretch'
+            ).classes('bg-slate-200')
+            
+            # Right column: info
+            with ui.column().classes('w-1/2'):
+                ui.label("right")
+
+    info_card.on("click", on_close)
+
 
 def navigation():
     with ui.header().classes('items-center justify-between'):
@@ -188,26 +319,29 @@ def main_page():
         # Homepage label
         ui.label('Homepage').classes('text-3xl font-bold')
 
-        # Sensor Grid container
-        with ui.row().classes(
-            f'gap-4 w-full max-w-[{card_width(5,4)}] justify-center flex-wrap border-1'
-            ):
-            current_column = 0
-            
-            for sensor in SENSORS:
-                span = 4 if sensor.wide else 1
-                with ui.element('div').classes(f'flex-1 min-w-[{card_width(2,0)}] max-w-[calc(5*{CARD_WIDTH})]'):
-                    sensor.card()
-
+        with ui.element('div').classes(
+            f'flex flex-col max-w-[{card_width(5,4)}] gap-4'
+        ):
+            # Sensor Grid container
+            with ui.row().classes(
+                # f'gap-4 w-full max-w-[{card_width(5,4)}] justify-center flex-wrap'
+                f'gap-4 max-w-[{card_width(5,4)}] justify-center flex-wrap'
+                ):
+                current_column = 0
                 
-                if current_column >= CARD_COLUMNS:
-                    current_column = 0
-        with ui.row().classes(
-                    f'gap-4 w-full max-w-[{card_width(5,4)}] justify-center flex-wrap border-1'
-                    ):
-            with ui.element('div').classes(f'flex-1 min-w-[{card_width(2,0)})] max-w-[calc(6*{CARD_WIDTH})]'):
-                WEATHERCARD.card()
-            
+                for sensor in SENSORS:
+                    with ui.element('div').classes(f'flex-1 min-w-[{card_width(2,0)}] max-w-[calc(5*{CARD_WIDTH})]'):
+                        sensor.card()
+
+                    
+                    if current_column >= CARD_COLUMNS:
+                        current_column = 0
+            with ui.row().classes(
+                        f'gap-4 w-full max-w-[{card_width(5,4)}] items-center justify-center flex-wrap'
+                        ):
+                with ui.element('div').classes('w-full min-w-0'):
+                    WEATHERCARD.card()
+                
             
         with ui.card().classes('w-96'):
             ui.label('System Status').classes('text-xl font-bold')
@@ -225,7 +359,7 @@ def main_page():
 def about():
     navigation()
 
-    with ui.column().classes('w-full items-center p-8'):
+    with ui.column().classes('w-full min-h-screen items-center p-8 bg-slate-900'):
         ui.label('About').classes('text-3xl font-bold')
 
         ui.label(
@@ -245,23 +379,64 @@ def about():
 
 
         # Device configuration side
-        with ui.column().classes(
-                'w-full items-center bg-slate-900 '
-                'rounded-[40px] overflow-hidden'
-            ):
-            with ui.row().classes(
-                    'w-full items-center justify-between bg-teal-500 '
-                    'px-10 pt-4 pb-4'
+        with ui.element('div').style(
+            f'width: min(100%, {card_width(5,4)})'
+        ).classes(f'max-w-[{card_width(5,4)}] gap-4'):
+            color = 'green'
+            r,g,b = webcolors.name_to_rgb(color)
+            with ui.column().classes(
+                f'w-full min-w-0 '
+                'items-center bg-slate-900 '
+                'overflow-hidden '
+                f'border-2 border-{color}-500/50 rounded-[40px] '
+                f'shadow-[0_0_20px_rgba({r},{g},{b},0.25)] '
+                'hover:shadow-transparent'
                 ):
-                ui.label("Network Overview").classes('text-2xl font-bold text-white')
+                # Header
+                with ui.row().classes(
+                        'w-full items-center justify-between bg-teal-500 '
+                        'px-10 pt-4 pb-4 flex-nowrap'
+                    ):
+                    ui.label("Network Overview").classes('text-2xl font-bold text-white')
 
-                with ui.dialog() as dialog, ui.card():
-                    ui.label("Device Configuration")
-                    ui.label("Configure the names of the devices here")
-                    ui.button("Close", on_click=dialog.close)
-            
-                ui.button(text="Configure", on_click=dialog.open)
-            device_cards()
+                    with ui.dialog() as dialog, ui.card():
+                        ui.label("Device Configuration")
+                        ui.label("Configure the names of the devices here")
+                        ui.button("Close", on_click=dialog.close)
+                
+                    ui.button(text="Configure", on_click=dialog.open)
+
+                # Info card
+                with ui.column().classes('w-full gap-2') as info_container:
+                    pass
+
+                active_device = {'name': None}
+
+                def close_device_info():
+                    info_container.clear()
+                    active_device['name'] = None
+                    device_cards.refresh(toggle_device_info, None)
+
+                def toggle_device_info(device):
+                    
+                    device_name = device['name']
+
+                    # Same device clicked, close
+                    if active_device['name'] == device_name:
+                        close_device_info()
+                        return
+
+                    info_container.clear()
+                    active_device['name'] = device_name
+
+                    with info_container:
+                        device_info(device, close_device_info)
+
+                    device_cards.refresh(toggle_device_info, active_device['name'])
+
+
+                # Individual cards
+                device_cards(toggle_device_info, active_device['name'])
         
 
 if __name__ in {"__main__", "__mp_main__"}:
