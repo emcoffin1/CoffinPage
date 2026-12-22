@@ -1,4 +1,4 @@
-from imports import ui, run, app, background_tasks, webcolors
+from imports import ui, run, app, background_tasks, webcolors, Path
 from config import (
     LOGGER, CARD_COLUMNS, SENSOR_SETTINGS, NETWORK_RESFRESH_RATE_S, WEATHER_INTERVAL,
     CARD_WIDTH, card_width 
@@ -30,6 +30,7 @@ ui.add_head_html("""
 
     body {
                 font-family: 'Ubuntu', sans-serif;
+                background-color: #0f172a;
             }
 
     .device-grid {
@@ -144,12 +145,24 @@ WEATHERCARD.pull_weather()
 def update_temperature(sensor_name: str, temperature: float):
     for sensor in SENSORS:
         if sensor.sensor_name == sensor_name:
-            sensor.update(temperature, True)
+            sensor.update(temperature)
             return True
 
     LOGGER.warning(f"Recieved temp for unkown sensor: {sensor_name}")
 
     return False
+
+def read_server_temperature():
+    """Read raspberry pi cpu temp and return Fahrenheit"""
+    try:
+        temp_c = float(
+            Path('/sys/class/thermal/thermal_zone0/temp').read_text()
+        ) / 1000
+        return round(temp_c * 9 / 5 + 32, 1)
+
+    except (OSError, ValueError):
+        LOGGER.exception("Unable to read server temp")
+        return None
 
 async def temperature_validity_loop():
     while True:
@@ -163,6 +176,16 @@ async def temperature_validity_loop():
             LOGGER.exception("Temp validity check failed")
 
         await asyncio.sleep(1)
+
+
+async def server_temperature_loop():
+    while True:
+        temperature = await run.io_bound(read_server_temperature)
+
+        if temperature is not None:
+            update_temperature("Server", temperature)
+        await asyncio.sleep(30)
+
 
 async def weather_update():
     while True:
@@ -287,13 +310,46 @@ def device_info(device, on_close):
     info_card.on("click", on_close)
 
 
-def navigation():
+def header():
     with ui.header().classes('items-center justify-between'):
-        ui.label("Webpage app test").classes('text-xl font-bold')
+        ui.label("Coffin Web Server").classes('text-xl font-bold')
 
-        with ui.row():
-            ui.link('Homepage', '/')
-            ui.link('Backup data', '/about')
+        # with ui.row():
+        #     ui.link('Homepage', '/')
+        #     ui.link('Backup data', '/about')
+
+def navigation(active_page):
+    pages = [
+        ("Home", "/", 'home'),
+        ("Network", "/network", "lan"),
+        ("Settings", "/settings", "settings")
+    ]
+
+    with ui.element('div').classes(
+       'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 '
+        'flex items-center gap-2 '
+        'bg-[#171717]/90 backdrop-blur-lg '
+        'border border-slate-700 '
+        'rounded-2xl px-3 py-2 '
+        'shadow-xl'
+    ):
+        for name, path, icon in pages:
+            selected = name == active_page
+
+            with ui.button(
+                on_click=lambda p=path: ui.navigate.to(p)
+            ).props('flat no-caps').classes(
+                'min-w-16 px-3 py-2 rounded-xl'
+                + (
+                    'bg-slate-700 text-white'
+                    if selected else
+                    'text-slate-400 hover:bg-slate-800 hover:text-white'
+                )
+            ):
+
+                with ui.column().classes('items-center gap-1'):
+                    ui.icon(icon).classes('text-xl')
+                    ui.label(name).classes('text-xs')
 
 @app.on_startup
 def start_background_tasks():
@@ -307,9 +363,14 @@ def start_background_tasks():
         name='temperature-validity'
     )
 
+    background_tasks.create(
+        server_temperature_loop(),
+        name='server-temperature'
+    )
+
 @ui.page('/')
 def main_page():
-    navigation()
+    header()
 
     # Full page structure (top-bottom)
     with ui.column().classes(
@@ -342,22 +403,15 @@ def main_page():
                 with ui.element('div').classes('w-full min-w-0'):
                     WEATHERCARD.card()
                 
-            
-        with ui.card().classes('w-96'):
-            ui.label('System Status').classes('text-xl font-bold')
-            ui.label("Application is running")
-            ui.badge('Online', color='green')
 
-        ui.button(
-            'Visit Backup data', on_click=lambda: ui.navigate.to('/about')
-        )
+
+    navigation("Home")
 
 
 
-
-@ui.page('/about')
+@ui.page('/network')
 def about():
-    navigation()
+    header()
 
     with ui.column().classes('w-full min-h-screen items-center p-8 bg-slate-900'):
         ui.label('About').classes('text-3xl font-bold')
@@ -438,6 +492,7 @@ def about():
                 # Individual cards
                 device_cards(toggle_device_info, active_device['name'])
         
+    navigation('Network')
 
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(title="Coffin Server", host='0.0.0.0', port=8080)

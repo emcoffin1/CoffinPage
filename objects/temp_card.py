@@ -39,7 +39,7 @@ class TempCard:
         self.disabled = False
 
         # Invalid since timer
-        self.validit_timeout_sec = 15       # Time before invalid
+        self.validit_timeout_sec = 45       # Time before invalid
         self.invalid_timer_sec = 0          # Actual timer display
         self._last_displayed_time = None    # Storage device
         self.last_recieved_time = time.monotonic()
@@ -56,7 +56,14 @@ class TempCard:
             ).on('click', lambda: ui.navigate.to('/about')):
 
             # Sensor reading
-            self.temp_label = ui.label(str(self.sensor_value)).classes('self-center font-bold text-6xl')
+            # self.temp_label = ui.label(str(self.sensor_value)).classes('self-center font-bold text-6xl')
+            with ui.row().classes('self-center items-baseline gap-1'):
+                self.temp_label = ui.label(str(self.sensor_value)).classes(
+                    'font-bold text-6xl'
+                )
+
+                ui.label('°F').classes('text-lg text-slate-400')
+            
             ui.space()
 
             # Sensor name and state

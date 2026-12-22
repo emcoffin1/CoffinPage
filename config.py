@@ -22,7 +22,7 @@ SENSOR_SETTINGS = [
     ["Living Room", "cyan", False],
     ["Server", "orange", False],
 ]
-RETENTION_SECONDS = 15
+RETENTION_SECONDS = 45
 CARD_COLUMNS = 4
 CARD_WIDTH = "10rem"
 
@@ -85,17 +85,3 @@ def meteocon_image(icon: str):
 def card_width(units:float, gaps:float) -> str:
     return f'calc({units} * {CARD_WIDTH} + {gaps} * 1rem)'
 
-
-# x = sensor card
-# y = weather_card item
-
-# x + x + gap
-# y + y + y + gap/2 + gap/2
-
-# 2x + gap
-# 3y + gap
-
-# 2x + gap = 3y + gap
-# 2x = 3y
-
-#y = 2/3x
