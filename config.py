@@ -36,7 +36,7 @@ NETWORK_ICON_PX = 20
 
 LAT = os.environ.get("LATITUDE")
 LON = os.environ.get("LONGITUDE")
-WEATHER_INTERVAL = os.environ.get("WEATHER_UPDATE_INTERVAL_SEC")
+WEATHER_INTERVAL = int(os.environ.get("WEATHER_UPDATE_INTERVAL_SEC"))
 
 WEATHER_CODES = {
     0:  ["Clear sky", "clear-day", "clear-night", "wi-day-sunny", "wi-night-clear"],

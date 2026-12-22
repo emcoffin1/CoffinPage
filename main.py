@@ -1,11 +1,11 @@
 from imports import ui, run, app, background_tasks, webcolors, Path, SMBus, time, asyncio
 from config import (
-    LOGGER, CARD_COLUMNS, SENSOR_SETTINGS, NETWORK_RESFRESH_RATE_S, WEATHER_INTERVAL,
-    CARD_WIDTH, card_width, i2c_available, I2C_BUS, I2C_ADDRESS
+    LOGGER, CARD_COLUMNS, NETWORK_RESFRESH_RATE_S,
+    CARD_WIDTH, card_width
     )
 from objects import DeviceCard, NETWORK_MANAGER, DEVICE_INFO, SENSORS,WEATHERCARD
 from api import create_esp_router
-from services import update_temperature, temperature_validity_loop, server_temperature_loop, i2c_temperature_loop
+from services import update_temperature, temperature_validity_loop, server_temperature_loop, i2c_temperature_loop, weather_update
 
 
 # ========= #
@@ -303,6 +303,11 @@ def start_background_tasks():
     background_tasks.create(
         i2c_temperature_loop(),
         name='i2c-temperature'
+    )
+
+    background_tasks.create(
+        weather_update(),
+        name='weather-update'
     )
 
 @ui.page('/')

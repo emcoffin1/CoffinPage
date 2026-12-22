@@ -91,8 +91,6 @@ async def temperature_validity_loop():
             for sensor in SENSORS:
                 sensor._check_if_valid()
 
-            WEATHERCARD.update_timer()
-
         except Exception:
             LOGGER.exception("Temp validity check failed")
 
@@ -121,7 +119,12 @@ async def i2c_temperature_loop():
         await asyncio.sleep(30)
 
 async def weather_update():
-    await run.io_bound(WEATHERCARD.pull_weather)
     while True:
+        try:
+            await run.io_bound(WEATHERCARD.pull_weather)
+        except Exception:
+            LOGGER.exception("Weather update failed")
+        
         await asyncio.sleep(WEATHER_INTERVAL)
-        await run.io_bound(WEATHERCARD.pull_weather)
+
+        

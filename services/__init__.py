@@ -1,1 +1,1 @@
-from .temperature_service import update_temperature, temperature_validity_loop, server_temperature_loop, i2c_temperature_loop
+from .temperature_service import update_temperature, temperature_validity_loop, server_temperature_loop, i2c_temperature_loop, weather_update
