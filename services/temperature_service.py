@@ -1,6 +1,6 @@
 from imports import LOGGER, Path, SMBus, time, asyncio, run
 from config import SENSORS, i2c_available, I2C_ADDRESS, I2C_BUS, WEATHER_INTERVAL
-from objects import WEATHERCARD
+from objects.app_objects import SENSORS, WEATHERCARD
 
 
 
@@ -29,9 +29,7 @@ def read_server_temperature():
 def read_i2c_temp() -> float:
     """Read the I2C temp, only works on Raspberry PI"""
 
-    if i2c_available():
-        LOGGER.info("I2C bus %d detected", I2C_BUS)
-    else:
+    if not i2c_available():
         LOGGER.info("I2C bus %d unavailable; Bedroom sensor disabled", I2C_BUS)
         return None
 
@@ -50,7 +48,7 @@ def read_i2c_temp() -> float:
             dig_t3 = int.from_bytes(bytes(calibration[4:6]), 'little', signed=True)
 
             # Configure sensor
-            bus.write_byte_data(I2C_ADDRESS, 0xFA, 3)
+            bus.write_byte_data(I2C_ADDRESS, 0xF4, 0x27)
 
             time.sleep(0.01)
 
@@ -123,6 +121,7 @@ async def i2c_temperature_loop():
         await asyncio.sleep(30)
 
 async def weather_update():
+    WEATHERCARD.pull_weather()
     while True:
         WEATHERCARD.pull_weather()
         await asyncio.sleep(WEATHER_INTERVAL)

@@ -3,7 +3,7 @@ from config import (
     LOGGER, CARD_COLUMNS, SENSOR_SETTINGS, NETWORK_RESFRESH_RATE_S, WEATHER_INTERVAL,
     CARD_WIDTH, card_width, i2c_available, I2C_BUS, I2C_ADDRESS
     )
-from objects import TempCard, NetworkManager, DeviceCard, WeatherCard
+from objects import DeviceCard, NETWORK_MANAGER, DEVICE_INFO, SENSORS,WEATHERCARD
 from api import create_esp_router
 from services import update_temperature, temperature_validity_loop, server_temperature_loop, i2c_temperature_loop
 
@@ -107,19 +107,19 @@ ui.add_head_html("""
 # Network Initialization #
 # ====================== #
 
-NETWORK_MANAGER = NetworkManager()
-DEVICE_INFO = []
+# NETWORK_MANAGER = NetworkManager()
+# DEVICE_INFO = []
 
 
 # =================== #
 # Temp Initialization #
 # =================== #
 
-SENSORS = [
-    TempCard(i[0], i[1], i[2])
-    for i in SENSOR_SETTINGS
-]
-WEATHERCARD = WeatherCard("Outside", "purple", True)
+# SENSORS = [
+#     TempCard(i[0], i[1], i[2])
+#     for i in SENSOR_SETTINGS
+# ]
+# WEATHERCARD = WeatherCard("Outside", "purple", True)
 WEATHERCARD.pull_weather()
 
 
