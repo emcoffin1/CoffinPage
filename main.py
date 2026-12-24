@@ -1,12 +1,12 @@
-from imports import ui, run, app, background_tasks, webcolors, Path, SMBus, time, asyncio
+from imports import ui, run, app, background_tasks, webcolors, asyncio
 from config import (
-    LOGGER, CARD_COLUMNS, NETWORK_RESFRESH_RATE_S,
+    LOGGER, CARD_COLUMNS,
     CARD_WIDTH, card_width, FLUSH_INTERVALS
     )
-from objects import DeviceCard, NETWORK_MANAGER, DEVICE_INFO, SENSORS, WEATHERCARD, STORAGEMANAGER 
+from objects import SENSORS, WEATHERCARD, STORAGEMANAGER 
 from services import (temperature_validity_loop, 
                         server_temperature_loop, i2c_temperature_loop, weather_update,
-                        network_refresh_loop, device_info)
+                        network_refresh_loop, device_info, device_cards)
 
 
 # ========= #
@@ -20,6 +20,7 @@ app.add_static_files('/meteocons', 'assets/meteocons')
 ui.add_head_html("""
     <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/weather-icons/css/weather-icons.min.css">
+    <link rel="stylesheet" href="/weather-icons/css/weather-icons-wind.css">
     <style>
 
     body {
@@ -50,7 +51,7 @@ ui.add_head_html("""
 
         background: #202b3d;
         border: 1px solid #334155;
-        border-radius: 16px;
+        border-radius: 40px;
         padding: 16px;
     }
             
@@ -90,8 +91,13 @@ ui.add_head_html("""
     }
 
     .weather-metric-value {
-        font-size: clamp(0.85rem, 5cqi, 3rem);
+        font-size: clamp(0.85rem, 10cqi, 3rem);
         font-weight: 600;
+    }
+
+    .weather-metric-icons {
+        font-size: clamp(0.85rem, 7cqi, 2rem);
+        color: #94a3b8;
     }
 
     @media (max-width: 650px) {

@@ -1,6 +1,6 @@
-from imports import app, asyncio, ui, webcolors, run, create_esp_router
+from imports import app, asyncio, ui, webcolors, run
 from config import LOGGER, NETWORK_RESFRESH_RATE_S
-from objects.app_objects import NETWORK_MANAGER
+from objects.app_objects import NETWORK_MANAGER, DEVICE_INFO
 from objects import DeviceCard
 from services import update_temperature
 from api.esp_api import create_esp_router

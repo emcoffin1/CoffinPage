@@ -191,7 +191,7 @@ class WeatherCard:
                 "temperature_2m", "precipitation_probability", "uv_index", "weather_code", "shortwave_radiation", "wet_bulb_temperature_2m"
             ],
             "current": [
-                "temperature_2m", "relative_humidity_2m", "precipitation", "weather_code", "apparent_temperature", "is_day", "wind_speed_10m"
+                "temperature_2m", "relative_humidity_2m", "precipitation", "weather_code", "apparent_temperature", "is_day", "wind_speed_10m", "wind_direction_10m"
             ],
             "wind_speed_unit": "kn",
             "temperature_unit": "fahrenheit",
@@ -224,6 +224,9 @@ class WeatherCard:
         self.c_df["apparent_temp"] = current.Variables(4).Value()
         self.c_df['is_day'] = current.Variables(5).Value()
         self.c_df['wind_speed'] = current.Variables(6).Value()
+        self.c_df['wind_direction'] = current.Variables(7).Value()
+
+        print(self.c_df['wind_direction'])
 
         # Hourly Weather
         hourly = response.Hourly()
@@ -360,26 +363,32 @@ class WeatherCard:
 
                 with ui.card().classes('weather-panel'):
                     # 2nd column, current extra conditions
-                    with ui.column().classes(
-                        'w-full justify-center gap-3'
+                    with ui.element('div').classes(
+                        'grid grid-cols-2 w-full h-full gap-4 p-4'
                         ):
                         
-                        #highlow
+                        # highlow
                         with ui.row().classes('w-full justify-center items-center flex-nowrap'):
                             text_hl = f"{int(self.d_df['temperature_max'][0])}/{int(self.d_df['temperature_min'][0])}"
                             self.high_low = ui.label(text=text_hl).classes('weather-metric-value ')
                                                     
-                        #humidity
+                        # humidity
                         with ui.row().classes(f'w-full justify-center items-center flex-nowrap'):
-                            ui.html('<i class="wi wi-humidity"></i>').classes()
+                            ui.html('<i class="wi wi-humidity"></i>').classes('weather-metric-icons')
                             self.cur_humidity = ui.label(text=f'{self.c_df["humidity"]}%').classes('weather-metric-value')
 
-                        #preci
+                        # preci
                         with ui.row().classes(f'w-full justify-center items-center flex-nowrap'):
-                            ui.html('<i class="wi wi-rain"></i>')
+                            ui.html('<i class="wi wi-rain"></i>').classes('weather-metric-icons')
                             self.cur_precipitation = ui.label(text=f'{self.c_df['precipitation']}%').classes('weather-metric-value')
                             
-                                            
+                        # wind
+                        with ui.row().classes(f'w-full justify-center items-center flex-nowrap'):
+                            wind = round(self.c_df['wind_speed'],1)
+                            wind_dir = int(self.c_df['wind_direction'])
+                            self.wind_direction = ui.html(f'<i class="wi wi-wind from-{wind_dir}-deg"></i>').classes('weather-metric-icons')
+                            self.wind_speed = ui.label(text=f'{wind}kts').classes('weather-metric-value')
+                            
 
                 with ui.card().classes('weather-panel'):
                     # 3rd column, split into hourly and daily weathers
@@ -460,4 +469,4 @@ class WeatherCard:
                 display_time = f"Last Updated: {int(elapsed_time // 60)}m"
             self.updated_at.set_text((display_time))
 
-    
+
