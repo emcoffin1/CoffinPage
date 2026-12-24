@@ -190,10 +190,10 @@ class WeatherCard:
                 "temperature_2m_max", "temperature_2m_min", "weather_code", "sunrise", "sunset"
             ],
             "hourly": [
-                "temperature_2m", "precipitation_probability", "uv_index", "weather_code"
+                "temperature_2m", "precipitation_probability", "uv_index", "weather_code", "shortwave_radiation", "wet_bulb_temperature_2m"
             ],
             "current": [
-                "temperature_2m", "relative_humidity_2m", "precipitation", "weather_code", "apparent_temperature", "is_day"  
+                "temperature_2m", "relative_humidity_2m", "precipitation", "weather_code", "apparent_temperature", "is_day", "wind_speed_10m"
             ],
             "wind_speed_unit": "kn",
             "temperature_unit": "fahrenheit",
@@ -220,6 +220,7 @@ class WeatherCard:
         self.c_df["weather_code"] = WEATHER_CODES.get(current.Variables(3).Value(), "Unknown")
         self.c_df["apparent_temp"] = current.Variables(4).Value()
         self.c_df['is_day'] = current.Variables(5).Value()
+        self.c_df['wind_speed'] = current.Variables(6).Value()
 
         # Hourly Weather
         hourly = response.Hourly()
@@ -238,6 +239,8 @@ class WeatherCard:
             WEATHER_CODES.get(int(code), "Unknown")
             for code in hourly.Variables(3).ValuesAsNumpy()
         ]
+        self.h_df['shortwave_rad'] = hourly.Variables(4).ValuesAsNumpy()
+        self.h_df['web_bulb_temp'] = hourly.Variables(5).ValuesAsNumpy()
 
         # Daily
         daily = response.Daily()

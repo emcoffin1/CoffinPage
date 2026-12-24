@@ -4,6 +4,14 @@ from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[0]
 ASSET_ROOT = PROJECT_ROOT / "assets"
+DATA_ROOT = PROJECT_ROOT / "data"
+
+# == Storage
+RETENTION_DAYS = 7
+FLUSH_INTERVALS = 30
+BATCH_SIZE = 50
+
+# == Logging
 
 load_dotenv()
 

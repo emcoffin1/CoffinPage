@@ -91,6 +91,8 @@ async def temperature_validity_loop():
             for sensor in SENSORS:
                 sensor._check_if_valid()
 
+            WEATHERCARD.update_timer()
+
         except Exception:
             LOGGER.exception("Temp validity check failed")
 
