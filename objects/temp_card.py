@@ -44,9 +44,9 @@ class TempCard:
         
 
     def card(self):
-        with ui.card().classes(
-            f'min-w-{CARD_WIDTH} h-{CARD_WIDTH} bg-[#171717] '
-            'text-white cursor-pointer '
+        with ui.card().style(f'width: {CARD_WIDTH}; height: {CARD_WIDTH}').classes(
+            # f'min-w-{CARD_WIDTH} h-{CARD_WIDTH} '
+            'bg-[#171717] text-white cursor-pointer '
             f'border-2 border-{self.icon_color}-500/50 rounded-[40px] p-6 '
             f'shadow-[0_0_20px_rgba({self.icon_rgba},0.25)] '
             'hover:border-transparent '
@@ -314,7 +314,7 @@ class WeatherCard:
                 'w-full items-center justify-between p-1'
             ):
                 ui.label('Weather').classes('text-white text-2xl font-bold')
-                self.updated_at = ui.label(text="-").classes('text-xs text-white-200')
+                self.updated_at = ui.label(text="-").classes('text-xs text-slate-400')
                                     
 
             # Grid
@@ -405,7 +405,7 @@ class WeatherCard:
                             with ui.element('div').classes(
                                 'flex flex-col flex-1 min-w-[60px] max-w-[60px] '
                                 'items-center justify-between p-2 '
-                                'bg-[#242424] text-white rounded-lg border border-slate-700'
+                                'bg-[#202020] text-white rounded-lg border border-slate-700'
                             ):
                                 if i == 0:
                                     time = "Now"

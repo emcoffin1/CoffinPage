@@ -92,7 +92,7 @@ BEDROOM_TEMPERATURE_OFFSET_F = -5.0
 I2C_TRIED_FLAG = False
 
 def weather_html(link: str, size: str = "3rem"):
-    return f'<i class="wi {link}" style="font-size: {size};"></i>'
+    return f'<i class="wi {link} forecast-icon" style="font-size: {size};"></i>'
 
 def meteocon_image(icon: str):
     return f'/meteocons/fill/{icon}.svg'
