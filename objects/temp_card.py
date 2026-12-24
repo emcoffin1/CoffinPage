@@ -44,20 +44,25 @@ class TempCard:
         
 
     def card(self):
-        with ui.card().style(f'width: {CARD_WIDTH}; height: {CARD_WIDTH}').classes(
-            # f'min-w-{CARD_WIDTH} h-{CARD_WIDTH} '
-            'bg-[#171717] text-white cursor-pointer '
+        with ui.card().style(
+            f'width: 100%; height: {CARD_WIDTH}; '
+            f'min-width: {CARD_WIDTH}; box-sizing: border-box'
+        ).classes(
+            '@container bg-[#171717] text-white cursor-pointer '
             f'border-2 border-{self.icon_color}-500/50 rounded-[40px] p-6 '
             f'shadow-[0_0_20px_rgba({self.icon_rgba},0.25)] '
             'hover:border-transparent '
-            'hover:shadow-none '):
+            'hover:shadow-none '
+            'justify-between '
+        ):
             # ).on('click', lambda: ui.navigate.to('/about')):
 
             # Sensor reading
             # self.temp_label = ui.label(str(self.sensor_value)).classes('self-center font-bold text-6xl')
-            with ui.row().classes('self-center items-baseline gap-1'):
+            with ui.row().classes('w-full flex-nowrap justify-center items-baseline gap-1'):
                 self.temp_label = ui.label(str(self.sensor_value)).classes(
-                    'font-bold text-6xl'
+                    # 'font-bold text-6xl'
+                    'weather-temp'
                 )
 
                 ui.label('°F').classes('text-lg text-slate-400')
@@ -65,13 +70,13 @@ class TempCard:
             ui.space()
 
             # Sensor name and state
-            with ui.row().classes('w-full items-center justify-between flex-1'):
+            with ui.row().classes('w-full items-center justify-between flex-nowrap'):
                 # Sensor Name
-                ui.label(self.sensor_name.title()).classes(f'text-med')
+                ui.label(self.sensor_name.title()).style('white-space: nowrap; flex: 0 0 auto;').classes(f'text-med')
                 
                 # Status Options
                 self.online_icon = ui.icon('check_circle').classes("text-green-500")
-                self.offline_icon = ui.label("0s").classes('text-sm text-red-400 font-medium')
+                self.offline_icon = ui.label("0s").style('white-space: nowrap; flex: 0 0 auto').classes('text-sm text-red-400 font-medium')
 
                 # Disable offline icon
                 self.offline_icon.visible = False
@@ -225,8 +230,6 @@ class WeatherCard:
         self.c_df['is_day'] = current.Variables(5).Value()
         self.c_df['wind_speed'] = current.Variables(6).Value()
         self.c_df['wind_direction'] = current.Variables(7).Value()
-
-        print(self.c_df['wind_direction'])
 
         # Hourly Weather
         hourly = response.Hourly()

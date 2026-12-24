@@ -61,7 +61,7 @@ ui.add_head_html("""
     }
 
     .weather-temp {
-        font-size: clamp(2rem, 15cqi, 4rem);
+        font-size: clamp(2rem, 35cqi, 4rem);
         font-weight: 700;
         line-height: 1.1;
     }
@@ -217,14 +217,13 @@ def main_page():
             f'flex flex-col max-w-[{card_width(5,4)}] gap-4'
         ):
             # Sensor Grid container
-            with ui.row().classes(
-                # f'gap-4 w-full max-w-[{card_width(5,4)}] justify-center flex-wrap'
-                f'gap-4 max-w-[{card_width(5,4)}] justify-center flex-wrap'
+            with ui.row().style(f'width: 100%; max-width: {card_width(4,3)};').classes(
+                f'gap-4 justify-center flex-wrap'
                 ):
                 current_column = 0
                 
                 for sensor in SENSORS:
-                    with ui.element('div').classes(f'flex-none min-w-[{card_width(2,0)}] max-w-[calc(5*{CARD_WIDTH})]'):
+                    with ui.element('div').style(f'flex: 1 1 {CARD_WIDTH}; min-width: {CARD_WIDTH}'):
                         sensor.card()
 
                     
@@ -248,18 +247,7 @@ def network():
     header()
 
     with ui.column().classes('w-full min-h-screen items-center p-8 pb-24 bg-slate-900'):
-        ui.label('Network').classes('text-3xl font-bold')
-
-        ui.label(
-            'This is a demonstration of a multi-page NiceGUI application.'
-        )
-
-        with ui.card().classes('w-96'):
-            ui.label('Application Information').classes('text-xl font-bold')
-            ui.label('Framework: NiceGUI')
-            ui.label('Language: Python')
-            ui.label('Pages: 2')
-
+        
         ui.button(
             'Return to Dashboard',
             on_click=lambda: ui.navigate.to('/')
