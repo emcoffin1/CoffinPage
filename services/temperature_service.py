@@ -1,6 +1,7 @@
 from imports import Path, SMBus, time, asyncio, run
-from config import LOGGER, i2c_available, I2C_ADDRESS, I2C_BUS, WEATHER_INTERVAL
-from objects.app_objects import SENSORS, WEATHERCARD
+from config import LOGGER, i2c_available, I2C_ADDRESS, I2C_BUS, WEATHER_INTERVAL, I2C_TRIED_FLAG
+from objects.app_objects import SENSORS, WEATHERCARD, STORAGEMANAGER
+import config
 
 
 
@@ -8,6 +9,10 @@ def update_temperature(sensor_name: str, temperature: float):
     for sensor in SENSORS:
         if sensor.sensor_name == sensor_name:
             sensor.update(temperature)
+            STORAGEMANAGER.add_sensor_readings(
+                sensor_name,
+                temperature
+            )
             return True
 
     LOGGER.warning(f"Recieved temp for unkown sensor: {sensor_name}")
@@ -75,10 +80,13 @@ def read_i2c_temp() -> float:
             return round(temp_f, 1)
 
     except PermissionError:
-        LOGGER.warning(
-            'No permission to access I2C bus %d; Bedroom sensor disabled',
-            I2C_BUS
-        )
+        if not config.I2C_TRIED_FLAG:
+
+            LOGGER.warning(
+                'No permission to access I2C bus %d; Bedroom sensor disabled',
+                I2C_BUS
+            )
+            config.I2C_TRIED_FLAG = True
     
     except OSError:
         LOGGER.exception("Unable to read Bedroom sensor")
@@ -124,6 +132,8 @@ async def weather_update():
     while True:
         try:
             await run.io_bound(WEATHERCARD.pull_weather)
+            STORAGEMANAGER.add_current_readings(WEATHERCARD.c_df)
+            STORAGEMANAGER.add_daily_weather(WEATHERCARD.d_df.to_dict())
         except Exception:
             LOGGER.exception("Weather update failed")
         

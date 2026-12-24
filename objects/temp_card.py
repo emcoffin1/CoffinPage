@@ -1,12 +1,10 @@
 from imports import ui, time, webcolors
 from config import (
-    LOGGER, LAT, LON, WEATHER_CODES, weather_html, WEATHER_INTERVAL, meteocon_image, CARD_WIDTH, card_width
+    LOGGER, LAT, LON, WEATHER_CODES, weather_html, meteocon_image, CARD_WIDTH
     )
 import openmeteo_requests
 from retry_requests import retry
 import requests_cache
-from pprint import pprint
-import numpy as np
 import pandas as pd
 
 
@@ -217,7 +215,7 @@ class WeatherCard:
             unit="s",
             utc=True
         ).tz_convert(local_tz)
-        print(self.c_df["time"])
+        
 
         self.c_df["temperature"] = current.Variables(0).Value()
         self.c_df["humidity"] = current.Variables(1).Value()

@@ -89,6 +89,7 @@ I2C_DEVICE = Path(f'/dev/i2c-{I2C_BUS}')
 I2C_BUS = 1
 I2C_ADDRESS = 0x76
 BEDROOM_TEMPERATURE_OFFSET_F = -5.0
+I2C_TRIED_FLAG = False
 
 def weather_html(link: str, size: str = "3rem"):
     return f'<i class="wi {link}" style="font-size: {size};"></i>'

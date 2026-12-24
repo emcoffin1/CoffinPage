@@ -1,5 +1,5 @@
 from imports import sqlite3, threading, datetime, timezone, timedelta, date, json, time, csv
-from config import DATA_ROOT, RETENTION_DAYS, FLUSH_INTERVALS, BATCH_SIZE
+from config import DATA_ROOT, RETENTION_DAYS, FLUSH_INTERVALS, BATCH_SIZE, LOGGER
 
 
 class TempStorageManager:
@@ -19,7 +19,7 @@ class TempStorageManager:
         self.queue = []
         self.lock = threading.Lock()
 
-        DATA_ROOT.parent.mkdir(parents=True, exist_ok=True)
+        DATA_ROOT.mkdir(parents=True, exist_ok=True)
 
         self.tables = [
             "sensor_readings",
@@ -27,61 +27,69 @@ class TempStorageManager:
             "daily_readings"
         ]
 
+        self._initialize_database()
+
 
     def _initialize_database(self):
         """
         Initializes the tables and their indexes (if they don't exist)
         """
 
-        with sqlite3.connect(DATA_ROOT) as conn:
-            # Change the SQL settings
-            conn.execute("PRAGMA journal_mode=WAL")
-            conn.execute("PRAGMA synchronous=FULL")
+        conn = sqlite3.connect(DATA_ROOT / "temperature.db") 
+        # Change the SQL settings
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=FULL")
 
-            # Sensor table
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS sensor_readings (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    timestamp TEXT NOT NULL,
-                    sensor_name TEXT NOT NULL,
-                    temperature REAL NOT NULL
-                ) 
-            """)
+        # Sensor table
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS sensor_readings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT NOT NULL,
+                sensor_name TEXT NOT NULL,
+                temperature REAL NOT NULL
+            ) 
+        """)
 
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_sensor_timestamp
-                ON sensor_readings(timestamp)
-            """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_sensor_timestamp
+            ON sensor_readings(timestamp)
+        """)
 
-            # Current weather table
-            # temp, humidity, precip, apparent temp, wind speed, uv index
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS weather_readings (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    timestamp TEXT NOT NULL,
-                    data TEXT NOT NULL
-                )
-            """)
+        # Current weather table
+        # temp, humidity, precip, apparent temp, wind speed, uv index
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS weather_readings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT NOT NULL,
+                data TEXT NOT NULL
+            )
+        """)
 
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_weather_timestamp
-                ON weather_readings(timestamp)
-            """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_weather_timestamp
+            ON weather_readings(timestamp)
+        """)
 
-            # Hourly weather table
-            # temp_max, temp_min, sunrise, sunset
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS daily_readings (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    timestamp TEXT NOT NULL,
-                    data TEXT NOT NULL
-                )
-            """)
+        # Hourly weather table
+        # temp_max, temp_min, sunrise, sunset
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS daily_readings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp TEXT NOT NULL,
+                data TEXT NOT NULL
+            )
+        """)
 
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_hourly_timestamp
-                ON hourly_readings(timestamp)
-            """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_daily_timestamp
+            ON daily_readings(timestamp)
+        """)
+
+        conn.commit()
+        conn.close()
+            
+
+
 
     def add_sensor_readings(self, sensor_name, temperature):
         """
@@ -105,7 +113,7 @@ class TempStorageManager:
         reading = (
             'weather',
             self._timestamp(),
-            json.dumps(data)
+            json.dumps(data, default=str)
         )
 
         self._add_to_queue(reading)
@@ -118,7 +126,7 @@ class TempStorageManager:
         reading = (
             'daily',
             self._timestamp(),
-            json.dumps(data)
+            json.dumps(data, default=str)
         )
 
         self._add_to_queue(reading)
@@ -131,10 +139,10 @@ class TempStorageManager:
 
         with self.lock:
             self.queue.append(reading)
-            should_flush = len(self.queue) >= self.batch_size
+            should_flush = len(self.queue) >= BATCH_SIZE
 
-            if should_flush:
-                self.flush()
+        if should_flush:
+            self.flush()
 
     # ================================
     # DATABASE MANAGEMENT
@@ -147,36 +155,40 @@ class TempStorageManager:
             readings = self.queue.copy()
 
             try:
-                with sqlite3.connect(
-                    DATA_ROOT,
+                conn = sqlite3.connect(
+                    DATA_ROOT / "temperature.db",
                     timeout=30
-                ) as conn:
+                )
 
-                    conn.execute("PRAGMA synchronous=FULL")
+                conn.execute("PRAGMA synchronous=FULL")
 
-                    for reading in readings:
-                        if reading[0] == "sensor":
-                            conn.execute("""
-                                INSERT INTO sensor_readings
-                                (timestamp, sensor_name, temperature)
-                                VALUES (?, ?, ?)
-                            """, reading[1:])
+                for reading in readings:
+                    if reading[0] == "sensor":
+                        conn.execute("""
+                            INSERT INTO sensor_readings
+                            (timestamp, sensor_name, temperature)
+                            VALUES (?, ?, ?)
+                        """, reading[1:])
 
-                        elif reading[0] == "weather":
-                            conn.execute("""
-                                INSERT INTO weather_readings
-                                (timestamp, data)
-                                VALUES (?, ?)
-                            """, reading[1:])
+                    elif reading[0] == "weather":
+                        conn.execute("""
+                            INSERT INTO weather_readings
+                            (timestamp, data)
+                            VALUES (?, ?)
+                        """, reading[1:])
 
-                        elif reading[0] == "daily":
-                            conn.execute("""
-                                INSERT INTO daily_readings
-                                (timestamp, data)
-                                VALUES (?, ?)
-                            """, reading[1:])
+                    elif reading[0] == "daily":
+                        conn.execute("""
+                            INSERT INTO daily_readings
+                            (timestamp, data)
+                            VALUES (?, ?)
+                        """, reading[1:])
 
-                    self._delete_old_readings(conn)
+                self._run_time_checks(conn)
+
+                conn.commit()
+                conn.close()
+
 
                 # Clear after successful transaction
                 del self.queue[:len(readings)]
@@ -202,30 +214,32 @@ class TempStorageManager:
 
         # First determine the current DATE in ISO 8601
         current_date = datetime.now()
-                
-        # If the current DAY isnt sunday, do nothing
-        current_day = current_date.strftime("%a")
-        if  current_day != "Mon":
-            return
 
-        # Then get the 7 day prior DATE
-        one_week_ago = current_date - timedelta(days=7)
-        one_week_ago_formatted = one_week_ago.strftime("%Y_%m_%d")
+        # Then determine the most recent monday (including if it's today)
+        # This is done in case the server is down all day monday, when it comes
+        # back online Tuesday, it still runs the save loop
+        current_monday = current_date.replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ) - timedelta(days=current_date.weekday())
 
+        # Then get the 7 day prior DATE    
+        previous_monday = current_monday - timedelta(days=7)
+
+        # File info
+        folder_name = previous_monday.strftime("%Y_%m_%d")
+        save_path = DATA_ROOT / "saved" / folder_name
+        
         # Check if the save already exists, if it does, do nothing
-        save_path = DATA_ROOT / "saved" / f"{one_week_ago_formatted}"
+        # This should be changed eventually to a check on each file
         if save_path.exists():
             return 
 
         # Cutoff date is the CURRENT day at midnight, delete everything BEFORE that
-        cutoff = datetime.combine(
-            current_date,
-            datetime.min.time()
-        ).isoformat()
+        cutoff = current_monday.isoformat()
                 
 
         # Otherwise execute the save sequence
-        self._save_old_readings(conn=conn, directory=save_path)
+        self._save_old_readings(conn=conn, directory=save_path, cutoff_date=cutoff)
 
         # Then the delete sequence
         self._delete_old_readings(conn=conn, cutoff_date=cutoff)
@@ -259,7 +273,7 @@ class TempStorageManager:
             cursor = conn.execute(f"SELECT * FROM {table} WHERE timestamp < ?", (cutoff_date,))
             filename = directory / f"{table}.csv"
 
-            with open(filename, "w", newline="") as file:
+            with open(filename, "w", newline="", encoding="utf-8") as file:
                 writer = csv.writer(file)
 
                 # Write column names
@@ -269,14 +283,13 @@ class TempStorageManager:
                 # Write table contents
                 writer.writerows(cursor.fetchall())
 
+        LOGGER.info(f"Saved temperature logs to {directory}")
 
-            
-        
 
     # ===========================================
     # HELPERS
     # ===========================================
 
-    #staticmethod
+    @staticmethod
     def _timestamp():
         return datetime.now(timezone.utc).isoformat()
