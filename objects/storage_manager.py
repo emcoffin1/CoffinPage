@@ -21,6 +21,12 @@ class TempStorageManager:
 
         DATA_ROOT.parent.mkdir(parents=True, exist_ok=True)
 
+        self.tables = [
+            "sensor_readings",
+            "weather_readings",
+            "daily_readings"
+        ]
+
 
     def _initialize_database(self):
         """
@@ -194,26 +200,35 @@ class TempStorageManager:
         Then 'delete' the tables (clear them)
         """
 
-        # First determine the current DAY
-        current_day = time.strftime("%a")
-
-        # If the current day isnt sunday, do nothing
-        if current_day != "Mon":
+        # First determine the current DATE in ISO 8601
+        current_date = datetime.now()
+                
+        # If the current DAY isnt sunday, do nothing
+        current_day = current_date.strftime("%a")
+        if  current_day != "Mon":
             return
 
-        # Then get the current DATE
-        current_date = datetime.now()
+        # Then get the 7 day prior DATE
         one_week_ago = current_date - timedelta(days=7)
         one_week_ago_formatted = one_week_ago.strftime("%Y_%m_%d")
 
         # Check if the save already exists, if it does, do nothing
-        save_path = DATA_ROOT / "saved"
-        if one_week_ago_formatted in list(save_path.iterdir()):
+        save_path = DATA_ROOT / "saved" / f"{one_week_ago_formatted}"
+        if save_path.exists():
             return 
 
+        # Cutoff date is the CURRENT day at midnight, delete everything BEFORE that
+        cutoff = datetime.combine(
+            current_date,
+            datetime.min.time()
+        ).isoformat()
+                
+
         # Otherwise execute the save sequence
-        self._save_old_readings(conn=conn, directory=one_week_ago_formatted)
-        self._delete_old_readings(conn=conn, cutoff_date=current_date.strftime("%Y_%m_%d"))
+        self._save_old_readings(conn=conn, directory=save_path)
+
+        # Then the delete sequence
+        self._delete_old_readings(conn=conn, cutoff_date=cutoff)
 
 
     def _delete_old_readings(self, conn, cutoff_date):
@@ -222,11 +237,12 @@ class TempStorageManager:
         Delete all values that are BEFORE the CURRENT date (which should be everything we just saved)
         """
 
-        conn.execute("""
-            DELETE FROM sensor_readings
-        """)
-
-    def _save_old_readings(self, conn, directory):
+        for table in self.tables:
+            conn.execute(
+                f"DELETE FROM {table} WHERE timestamp < ?", (cutoff_date,)
+            )
+        
+    def _save_old_readings(self, conn, directory, cutoff_date):
         """
         Needs to:
         Create directory
@@ -237,16 +253,10 @@ class TempStorageManager:
         # Make directory
         directory.mkdir(parents=True, exist_ok=True)
 
-        # List of active tables
-        tables = [
-            "sensor_readings",
-            "weather_readings",
-            "daily_weather"
-        ]
-
-        for table in tables:
+        
+        for table in self.tables:
             
-            cursor = conn.execute(f"SELECT * FROM {table}")
+            cursor = conn.execute(f"SELECT * FROM {table} WHERE timestamp < ?", (cutoff_date,))
             filename = directory / f"{table}.csv"
 
             with open(filename, "w", newline="") as file:

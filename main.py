@@ -103,27 +103,6 @@ ui.add_head_html("""
 """, shared=True)
 
 
-# ====================== #
-# Network Initialization #
-# ====================== #
-
-# NETWORK_MANAGER = NetworkManager()
-# DEVICE_INFO = []
-
-
-# =================== #
-# Temp Initialization #
-# =================== #
-
-# SENSORS = [
-#     TempCard(i[0], i[1], i[2])
-#     for i in SENSOR_SETTINGS
-# ]
-# WEATHERCARD = WeatherCard("Outside", "purple", True)
-# WEATHERCARD.pull_weather()
-
-
-
 # ================== # 
 # API Initializaiton #
 # ================== #
@@ -284,7 +263,8 @@ def navigation(active_page):
                     ui.label(name).classes('text-xs')
 
 @app.on_startup
-def start_background_tasks():
+async def start_background_tasks():
+    
     background_tasks.create(
         network_refresh_loop(),
         name='network-refresh'
@@ -305,6 +285,7 @@ def start_background_tasks():
         name='i2c-temperature'
     )
 
+    # if WEATHERCARD.c_df:
     background_tasks.create(
         weather_update(),
         name='weather-update'
@@ -343,6 +324,7 @@ def main_page():
                         f'gap-4 w-full max-w-[{card_width(5,4)}] items-center justify-center flex-wrap'
                         ):
                 with ui.element('div').classes('w-full min-w-0'):
+                    WEATHERCARD.pull_weather()
                     WEATHERCARD.card()
                 
 

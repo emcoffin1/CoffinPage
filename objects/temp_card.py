@@ -212,7 +212,12 @@ class WeatherCard:
         # Current weather 
         current = response.Current()
         local_tz = response.Timezone().decode("utf-8")
-        self.c_df["time"] = current.Time()
+        self.c_df["time"] = pd.to_datetime(
+            current.Time(),
+            unit="s",
+            utc=True
+        ).tz_convert(local_tz)
+        print(self.c_df["time"])
 
         self.c_df["temperature"] = current.Variables(0).Value()
         self.c_df["humidity"] = current.Variables(1).Value()
@@ -289,6 +294,11 @@ class WeatherCard:
             - Determine a cleaner layout option for the numbers
             - Do the math to force the hourly cards to have the same minimum width
         """
+        if not self.c_df:
+            ui.label("Weather data still loading...")
+            return
+
+
         with ui.card().classes(
             f'w-full @container min-h-[{CARD_WIDTH}] bg-[#171717] '
             ''
