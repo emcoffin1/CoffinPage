@@ -1,5 +1,4 @@
-x = None
-y = "yes"
+import numpy as np
 
-if (x and y) is not None:
-    print("YAA")
+z = np.arange(10, 60, 5)
+print(z)

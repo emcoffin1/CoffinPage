@@ -1,50 +1,53 @@
-from imports import os, logging, Path
+from imports import os, logging, Path, subprocess, json
 from dotenv import load_dotenv
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[0]
 ASSET_ROOT = PROJECT_ROOT / "assets"
 DATA_ROOT = PROJECT_ROOT / "data"
+SETTINGS_PATH = PROJECT_ROOT / "settings.json"
+SENSORS_PATH = PROJECT_ROOT / "sensors.json" 
+
+with(SETTINGS_PATH, "r") as file:
+    SETTINGS = json.load()
 
 # == Storage
-RETENTION_DAYS = 7
-FLUSH_INTERVALS = 30
-BATCH_SIZE = 50
+RETENTION_DAYS = SETTINGS['RETENTION_DAYS']
+FLUSH_INTERVALS = SETTINGS['FLUSH_INTERVALS']
+BATCH_SIZE = SETTINGS['BATCH_SIZE']
 
 # == Logging
 
 load_dotenv()
 
-LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+LOG_LEVEL = SETTINGS['LOG_LEVEL']
 logging.basicConfig(
-    level=getattr(logging, LOG_LEVEL),
+    level=getattr(logging, LOG_LEVEL["value"]),
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 
 LOGGER = logging.getLogger("CoffinLogger")
 
-SENSOR_SETTINGS = [
-    ["Bedroom", "yellow", False],
-    ["Kitchen", "green", False],
-    ["Living Room", "cyan", False],
-    ["Server", "orange", False],
-]
-RETENTION_SECONDS = 45
-CARD_COLUMNS = 4
-CARD_WIDTH = "10rem"
 
-DECO_REQUEST_TIMEOUT_SECONDS = 5
+
+with(SENSORS_PATH, "r") as file:
+    SENSOR_SETTINGS = json.load()
+
+
+CARD_COLUMNS = SETTINGS['CARD_COLUMNS']
+CARD_WIDTH = SETTINGS["CARD_WIDTH"]
+
+DECO_REQUEST_TIMEOUT_SECONDS = SETTINGS["DECO_REQUEST_TIMEOUT_SECONDS"]
 DECO_HOST = os.environ.get("DECO_HOST").strip().rstrip("/")
 DECO_PASSWORD = os.environ.get("DECO_PASSWORD")
 DECO_USERNAME = os.environ.get("DECO_USERNAME", "admin").strip() or "admin"
 TAILSCALE_API = os.environ.get("TAILSCALE_API")
-NETWORK_RESFRESH_RATE_S = 60 * 1
-NETWORK_ICON_PX = 20
+NETWORK_RESFRESH_RATE_S = SETTINGS['NETWORK_REFRESH_RATE']
 
-LAT = os.environ.get("LATITUDE")
-LON = os.environ.get("LONGITUDE")
-WEATHER_INTERVAL = int(os.environ.get("WEATHER_UPDATE_INTERVAL_SEC"))
+LAT = SETTINGS["LAT"]
+LON = SETTINGS["LON"]
+WEATHER_INTERVAL = SETTINGS["WEATHER_UPDATE_INTERVAL_SEC"]
 
 WEATHER_CODES = {
     0:  ["Clear sky", "clear-day", "clear-night", "wi-day-sunny", "wi-night-clear"],
@@ -102,3 +105,11 @@ def card_width(units:float, gaps:float) -> str:
 
 def i2c_available() -> bool:
     return I2C_DEVICE.exists()
+
+def git_command(*args):
+    return subprocess.run(
+        ["git", *args],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        text=True
+    )

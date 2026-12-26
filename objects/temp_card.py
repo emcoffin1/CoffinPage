@@ -10,12 +10,10 @@ import pandas as pd
 
 class TempCard:
     
-    def __init__(self, sensor_name:str, icon_color:str, wide:bool=False):
+    def __init__(self, sensor_name:str, icon_color:str, I2C_bus:int, I2C_address:str):
         """
         Generates the temperature card for the perscribed item
         """
-        # Card format
-        self.wide = wide
         
         # Sensor info
         self.sensor_name = sensor_name

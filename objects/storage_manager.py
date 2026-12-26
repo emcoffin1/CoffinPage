@@ -139,7 +139,7 @@ class TempStorageManager:
 
         with self.lock:
             self.queue.append(reading)
-            should_flush = len(self.queue) >= BATCH_SIZE
+            should_flush = len(self.queue) >= BATCH_SIZE["value"]
 
         if should_flush:
             self.flush()

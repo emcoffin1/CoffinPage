@@ -13,7 +13,7 @@ DEVICE_INFO = []
 # =================== #
 
 SENSORS = [
-    TempCard(i[0], i[1], i[2])
+    TempCard(i["name"], i["color"])
     for i in SENSOR_SETTINGS
 ]
 WEATHERCARD = WeatherCard("Outside", "purple", True)

@@ -6,6 +6,7 @@ import csv
 import asyncio
 import sqlite3
 import threading
+import subprocess
 from smbus2 import SMBus
 from nicegui import ui, run, background_tasks, app
 import webcolors

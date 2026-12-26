@@ -31,21 +31,21 @@ def read_server_temperature():
         LOGGER.exception("Unable to read server temp")
         return None
 
-def read_i2c_temp() -> float:
+def read_i2c_temp(I2C_bus, I2C_address) -> float:
     """Read the I2C temp, only works on Raspberry PI"""
 
     if not i2c_available():
-        LOGGER.info("I2C bus %d unavailable; Bedroom sensor disabled", I2C_BUS)
+        LOGGER.info("I2C bus %d unavailable; Bedroom sensor disabled", I2C_bus)
         return None
 
     try:
-        with SMBus(I2C_BUS) as bus:
-            chip_id = bus.read_byte_data(I2C_ADDRESS, 0xD0)
+        with SMBus(I2C_bus) as bus:
+            chip_id = bus.read_byte_data(I2C_address, 0xD0)
             if chip_id != 0x58:
                 raise OSError(f"Unexpected BMP280 chip id: {hex(chip_id)}")
 
             calibration = bus.read_i2c_block_data(
-                I2C_ADDRESS, 0x88, 6
+                I2C_address, 0x88, 6
             )
 
             dig_t1 = int.from_bytes(bytes(calibration[0:2]), 'little')
@@ -53,12 +53,12 @@ def read_i2c_temp() -> float:
             dig_t3 = int.from_bytes(bytes(calibration[4:6]), 'little', signed=True)
 
             # Configure sensor
-            bus.write_byte_data(I2C_ADDRESS, 0xF4, 0x27)
+            bus.write_byte_data(I2C_address, 0xF4, 0x27)
 
             time.sleep(0.01)
 
             # Read raw temp
-            raw = bus.read_i2c_block_data(I2C_ADDRESS, 0xFA, 3)
+            raw = bus.read_i2c_block_data(I2C_address, 0xFA, 3)
             adc_temps = (
                 (raw[0] << 12) |
                 (raw[1] << 4) |

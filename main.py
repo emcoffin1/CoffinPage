@@ -119,7 +119,7 @@ ui.add_head_html("""
 async def storage_flush_loop():
     while True:
         await run.io_bound(STORAGEMANAGER.flush)
-        await asyncio.sleep(FLUSH_INTERVALS)
+        await asyncio.sleep(FLUSH_INTERVALS["value"])
 
 def header():
     with ui.header().classes('items-center justify-between bg-[#171717]/90 backdrop-blur-lg '):
@@ -223,11 +223,11 @@ def main_page():
                 current_column = 0
                 
                 for sensor in SENSORS:
-                    with ui.element('div').style(f'flex: 1 1 {CARD_WIDTH}; min-width: {CARD_WIDTH}'):
+                    with ui.element('div').style(f'flex: 1 1 {CARD_WIDTH["value"]}; min-width: {CARD_WIDTH["value"]}'):
                         sensor.card()
 
                     
-                    if current_column >= CARD_COLUMNS:
+                    if current_column >= CARD_COLUMNS["value"]:
                         current_column = 0
             with ui.row().classes(
                         f'gap-4 w-full max-w-[{card_width(5,4)}] items-center justify-center flex-wrap'
@@ -243,16 +243,10 @@ def main_page():
 
 
 @ui.page('/network')
-def network():
+def network_page():
     header()
 
     with ui.column().classes('w-full min-h-screen items-center p-8 pb-24 bg-slate-900'):
-        
-        ui.button(
-            'Return to Dashboard',
-            on_click=lambda: ui.navigate.to('/')
-        )
-
 
         # Device configuration side
         with ui.element('div').style(
@@ -316,6 +310,11 @@ def network():
 
 
     navigation('Network')
+
+
+@ui.page('/settings')
+def settings_page():
+    pass
 
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(title="Coffin Server", host='0.0.0.0', port=8080)
