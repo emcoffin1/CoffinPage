@@ -3,10 +3,9 @@ from config import (
     LOGGER, CARD_COLUMNS,
     CARD_WIDTH, card_width, FLUSH_INTERVALS
     )
-from objects import SENSORS, WEATHERCARD, STORAGEMANAGER 
-from services import (temperature_validity_loop, 
-                        server_temperature_loop, i2c_temperature_loop, weather_update,
-                        network_refresh_loop, device_info, device_cards)
+from objects import SENSORS, WEATHERCARD, STORAGEMANAGER, SETTINGSMANAGER
+from services import (temperature_validity_loop, weather_update,
+                        network_refresh_loop, device_info, device_cards, local_temperature_loop)
 
 
 # ========= #
@@ -133,7 +132,7 @@ def navigation(active_page):
     pages = [
         ("Home", "/", 'home'),
         ("Network", "/network", "lan"),
-        ("Settings", "/settings", "settings")
+        ("Settings", "/settings", "settings"),
     ]
 
     with ui.element('div').classes(
@@ -175,17 +174,21 @@ async def start_background_tasks():
         name='temperature-validity'
     )
 
-    background_tasks.create(
-        server_temperature_loop(),
-        name='server-temperature'
-    )
+    # background_tasks.create(
+    #     server_temperature_loop(),
+    #     name='server-temperature'
+    # )
+
+    # background_tasks.create(
+    #     i2c_temperature_loop(),
+    #     name='i2c-temperature'
+    # )
 
     background_tasks.create(
-        i2c_temperature_loop(),
-        name='i2c-temperature'
+        local_temperature_loop(),
+        name="local-update"
     )
-
-    # if WEATHERCARD.c_df:
+    
     background_tasks.create(
         weather_update(),
         name='weather-update'
@@ -213,17 +216,17 @@ def main_page():
         # Homepage label
         ui.label('Homepage').classes('text-3xl font-bold')
 
+        base_width = CARD_WIDTH["value"]
+
         with ui.element('div').classes(
-            f'flex flex-col max-w-[{card_width(5,4)}] gap-4'
-        ):
-            # Sensor Grid container
-            with ui.row().style(f'width: 100%; max-width: {card_width(4,3)};').classes(
-                f'gap-4 justify-center flex-wrap'
-                ):
+            f'flex flex-col gap-4'
+        ).style(f'width: min(100%, {card_width(5,4)})'):
+            
+            with ui.row().classes('w-full gap-4 flex-wrap'):
                 current_column = 0
                 
-                for sensor in SENSORS:
-                    with ui.element('div').style(f'flex: 1 1 {CARD_WIDTH["value"]}; min-width: {CARD_WIDTH["value"]}'):
+                for sensor in SENSORS.values():
+                    with ui.element('div').style(f'flex: 1 1 {base_width}; min-width: min(100%, {base_width});'):
                         sensor.card()
 
                     
@@ -233,8 +236,28 @@ def main_page():
                         f'gap-4 w-full max-w-[{card_width(5,4)}] items-center justify-center flex-wrap'
                         ):
                 with ui.element('div').classes('w-full min-w-0'):
-                    WEATHERCARD.pull_weather()
-                    WEATHERCARD.card()
+                    rendered_at = None
+
+                    @ui.refreshable
+                    def render_weather():
+                        nonlocal rendered_at
+                        # Render the latest forecast from the background updater.
+                        rendered_at = WEATHERCARD.time_of_update
+                        if rendered_at is None:
+                            ui.label('Weather data still loading...')
+                            return
+
+                        WEATHERCARD.card()
+                        WEATHERCARD.update_timer()
+
+                    def refresh_weather_if_updated():
+                        # Rebuild this section only when a forecast finishes loading.
+                        if WEATHERCARD.time_of_update != rendered_at:
+                            render_weather.refresh()
+
+                    render_weather()
+                    # Keep the page timer outside the section it refreshes.
+                    ui.timer(1.0, refresh_weather_if_updated)
                 
 
 
@@ -252,8 +275,16 @@ def network_page():
         with ui.element('div').style(
             f'width: min(100%, {card_width(5,4)})'
         ).classes(f'max-w-[{card_width(5,4)}] gap-4'):
+
+
+            
             color = 'green'
             r,g,b = webcolors.name_to_rgb(color)
+
+            # Node Section
+
+            
+            # Device Section
             with ui.column().classes(
                 f'w-full min-w-0 '
                 'items-center bg-slate-900 '
@@ -267,7 +298,7 @@ def network_page():
                         'w-full items-center justify-between bg-teal-500 '
                         'px-10 pt-4 pb-4 flex-nowrap'
                     ):
-                    ui.label("Network Overview").classes('text-2xl font-bold text-white')
+                    ui.label("Device Overview").classes('text-2xl font-bold text-white')
 
                     with ui.dialog() as dialog, ui.card():
                         ui.label("Device Configuration")
@@ -276,7 +307,7 @@ def network_page():
                 
                     ui.button(text="Configure", on_click=dialog.open)
 
-                # Info card
+                # Info card, pass is due to it being empty on init
                 with ui.column().classes('w-full gap-2') as info_container:
                     pass
 
@@ -314,7 +345,47 @@ def network_page():
 
 @ui.page('/settings')
 def settings_page():
-    pass
+    """
+    Configurable settings page
+    """
+    header()
+    with ui.column().classes('w-full min-h-screen items-center p-8 pb-24 bg-slate-900'):
+
+        # Heading
+        ui.label('Settings').classes('text-3xl font-bold text-white')
+
+        # Settings primary container
+        # Device configuration side
+        # with ui.element('div').style(
+        #     f'width: min(100%, {card_width(5,4)})'
+        # ).classes(f'max-w-[{card_width(5,4)}] gap-4'):
+        
+        with ui.element('div').classes(
+                    f'flex flex-col gap-4'
+                ).style(f'width: min(100%, {card_width(5,4)})'):
+        
+
+            color = 'green'
+            r,g,b = webcolors.name_to_rgb(color)
+
+            # Applicaiton Settings dropdown 
+            with ui.expansion("Application settings", icon="settings", value=False).classes(
+                "w-full min-w-0 overflow-hidden rounded-[40px] "
+                "border border-slate-700 bg-[#171717] text-white"
+            ):
+                with ui.column().classes("w-full gap-2 p-4"):
+                    SETTINGSMANAGER.setting_card()
+
+            # Update check
+            with ui.expansion("Update check", icon="system_update_alt", value=False).classes(
+                "w-full min-w-0 overflow-hidden rounded-[40px] "
+                "border border-slate-700 bg-[#171717] text-white"
+            ):
+                with ui.column().classes("w-full gap-2 p-4"):
+                    SETTINGSMANAGER.update_card()
+
+    navigation("Settings")
+
 
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(title="Coffin Server", host='0.0.0.0', port=8080)

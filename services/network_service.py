@@ -50,7 +50,7 @@ async def network_refresh_loop():
         except Exception:
             LOGGER.exception("Network refresh failed")
 
-        await asyncio.sleep(NETWORK_RESFRESH_RATE_S)
+        await asyncio.sleep(NETWORK_RESFRESH_RATE_S["value"])
 
 @ui.refreshable
 def device_cards(on_click, selected_device=None):

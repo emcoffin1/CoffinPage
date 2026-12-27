@@ -1,58 +1,111 @@
 {
-    "RETENTION_DAY": {
-        "value": 7, 
-        "desc": "Number of days per temperature storage file", 
-        "opt": [2, 7, 14]
-    },
     "FLUSH_INTERVALS": {
         "value": 30,
         "desc": "Frequency in seconds in which the sensor storage is flushed, and saved to a permenant csv",
-        "opt": [30, 45, 60]
+        "opt": [
+            30,
+            45,
+            60
+        ]
     },
     "BATCH_SIZE": {
-        "value":50,
+        "value": 50,
         "desc": "Number of sensor points before sensor storage is force flushed",
-        "opt": [25, 50, 100, 125, 150]
+        "opt": [
+            25,
+            50,
+            100,
+            125,
+            150
+        ]
     },
     "LOG_LEVEL": {
-        "value": "INFO",
+        "value": "WARNING",
         "desc": "Level at which the logger registers",
-        "opt": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+        "opt": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL"
+        ]
     },
     "CARD_COLUMNS": {
         "value": 4,
         "desc": "Number of sensors in a single row",
-        "opt": [2, 3, 4, 5, 6]
+        "opt": [
+            2,
+            3,
+            4,
+            5,
+            6
+        ]
     },
     "CARD_WIDTH": {
         "value": "10rem",
         "desc": "Side of cards, 1rem is 16px by default",
-        "opt": ["6rem", "7rem", "8rem", "9rem", "10rem", "11rem", "12rem", "13rem", "14rem"]
+        "opt": [
+            "6rem",
+            "7rem",
+            "8rem",
+            "9rem",
+            "10rem",
+            "11rem",
+            "12rem",
+            "13rem",
+            "14rem"
+        ]
     },
     "DECO_REQUEST_TIMEOUT_SECONDS": {
         "value": 5,
         "desc": "Time in seconds before a network poll expires",
-        "opt": [2.5, 5, 10, 15, 30]
+        "opt": [
+            2.5,
+            5,
+            10,
+            15,
+            30
+        ]
     },
-    "NETWORK_REFRESH_RATE_S": {
+    "NETWORK_REFRESH_RATE": {
         "value": 60,
         "desc": "Time in seconds between network refreshed",
-        "opt": [60, 90, 120, 150, 180, 210, 240, 270]
+        "opt": [
+            60,
+            90,
+            120,
+            150,
+            180,
+            210,
+            240,
+            270
+        ]
     },
     "LAT": {
         "value": 33.7720071,
         "desc": "Current latitude, used for weather",
         "opt": []
     },
-    "LON":{
+    "LON": {
         "value": -118.1196818,
         "desc": "Current longitude, used for weather",
         "opt": []
     },
     "WEATHER_UPDATE_INTERVAL_SEC": {
-        "value": 1080,
+        "value": 900,
         "desc": "Frequency in second at which the weather is updated",
-        "opt": [60, 900, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600]
+        "opt": [
+            60,
+            900,
+            1200,
+            1500,
+            1800,
+            2100,
+            2400,
+            2700,
+            3000,
+            3300,
+            3600
+        ]
     }
-
 }

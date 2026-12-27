@@ -6,8 +6,8 @@ def parse_readings(payload:object):
     timestamp = payload.get("timestamp", int(time.time()))
     timestamp = int(timestamp)
 
-    # if abs(timestamp - int(time.time())) > RETENTION_SECONDS:
-    #     raise ValueError("Timestamp must be within the current retention window")
+    if abs(timestamp - int(time.time())) > RETENTION_SECONDS:
+        raise ValueError("Timestamp must be within the current retention window")
 
 
     # Value extraction

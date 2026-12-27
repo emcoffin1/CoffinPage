@@ -1,13 +1,10 @@
 from imports import os, time, ui, webcolors
 import http.client, json
 import pandas as pd
-from uuid import uuid1
 from config import (DECO_HOST, DECO_PASSWORD, DECO_USERNAME, 
                     DECO_REQUEST_TIMEOUT_SECONDS, LOGGER, TAILSCALE_API, 
                     PROJECT_ROOT, ASSET_ROOT, NETWORK_ICON_PX
                     )
-
-import sys
 
 try:
     from tplinkrouterc6u import TPLinkDecoClient
@@ -105,7 +102,7 @@ class NetworkManager:
                 self.pswd,
                 self.user,
                 verify_ssl=self.verify_ssl,
-                timeout=DECO_REQUEST_TIMEOUT_SECONDS
+                timeout=DECO_REQUEST_TIMEOUT_SECONDS["value"]
             )
 
             self.router.authorize()
@@ -259,21 +256,24 @@ class NetworkManager:
         
         # print(self.devices.to_markdown(index=False))
         
-        console = Console()
-        table = Table()
+        # console = Console()
+        # table = Table()
 
-        for column in self.devices.columns:
-            table.add_column(str(column))
+        # for column in self.devices.columns:
+        #     table.add_column(str(column))
 
-        for _, row in self.devices.iterrows():
-            table.add_row(*[str(value) for value in row])
+        # for _, row in self.devices.iterrows():
+        #     table.add_row(*[str(value) for value in row])
 
-        # console.print(table)
+        # # console.print(table)
 
         return self._pull_rows()
 
 
     def _pull_rows(self):
+        """
+        Pulls each row from the device list and places in a list, only if not a node
+        """
         rows = [
             row.to_dict()
             for _, row in self.devices.iterrows()
@@ -286,6 +286,12 @@ class NetworkManager:
         ]
         
         return rows
+
+    def pull_nodes(self):
+        """
+        
+        """
+        pass
 
     
 
@@ -402,19 +408,16 @@ class DeviceCard:
 
     @property
     def is_visible(self):
+        device = self.dev_i
         # Check that atleast one connection is available
-        make_visible1 = any(
-            self.dev_i.get(key) is not None
-            for key in ("wireless_ip", "wired_ip", "tail_ip")
-        )
+        lan_active = device.get("deco_connected", False) and (
+            device.get("wired_up") or device.get("wireless_ip")
+            )
 
         # See if tailscale is the only connection, and if it is then see if it's actually active
-        make_visible2 = True
-        if all(self.dev_i.get(key) is None for key in ("wireless_ip", "wired_ip")) and "tail_ip" in self.dev_i:
-            if not self.dev_i['tail_connected']:
-                make_visible2 = False
-
-        return make_visible1 and make_visible2
+        tail_active = device.get("tail_connected", False) and device.get("tail_ip")
+        
+        return bool(lan_active or tail_active)
         
 
     def _remove_nan(self, device_info:dict) -> dict:

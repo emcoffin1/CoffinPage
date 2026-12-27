@@ -1,26 +1,46 @@
 [
     {
+        "id": "bedroom",
         "name": "Bedroom",
         "color": "yellow",
-        "I2C_bus": 0,
-        "I2C_address": ""
+        "enabled": true,
+        "source": {
+            "type": "i2c",
+            "driver": "bmp280",
+            "bus": 1,
+            "address": "0x76"
+        },
+        "interval_seconds": 30,
+        "offset_f": 0
     },
     {
+        "id": "kitchen",
         "name": "Kitchen",
         "color": "green",
-        "I2C_bus": 0,
-        "I2C_address": ""
+        "enabled": true,
+        "source": {
+            "type": "remote"
+        },
+        "offset_f": 0
     },
     {
+        "id": "living-room",
         "name": "Living Room",
         "color": "cyan",
-        "I2C_bus": 0,
-        "I2C_address": ""
+        "enabled": true,
+        "source": {
+            "type": "remote"
+        },
+        "offset_f": 0
     },
     {
+        "id": "server-cpu",
         "name": "Server",
         "color": "orange",
-        "I2C_bus": 1,
-        "I2C_address": "0x76"
+        "enabled": true,
+        "source": {
+            "type": "cpu"
+        },
+        "interval_seconds": 30
     }
 ]

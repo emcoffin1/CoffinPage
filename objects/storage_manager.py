@@ -1,5 +1,5 @@
 from imports import sqlite3, threading, datetime, timezone, timedelta, date, json, time, csv
-from config import DATA_ROOT, RETENTION_DAYS, FLUSH_INTERVALS, BATCH_SIZE, LOGGER
+from config import DATA_ROOT, BATCH_SIZE, LOGGER
 
 
 class TempStorageManager:
@@ -222,7 +222,7 @@ class TempStorageManager:
             hour=0, minute=0, second=0, microsecond=0
         ) - timedelta(days=current_date.weekday())
 
-        # Then get the 7 day prior DATE    
+        # Then get the retention day prior DATE    
         previous_monday = current_monday - timedelta(days=7)
 
         # File info

@@ -1,4 +1,4 @@
-from imports import json
+from imports import json, ui, run
 from config import SETTINGS_PATH, git_command, LOGGER
 
 class SettingsManager:
@@ -8,21 +8,138 @@ class SettingsManager:
      - Display and edit settings.json
      - Perform various git operations
     """
-    def __init__(self):
-        self.settings = self._load_settings()
+    def __init__(self, settings):
+        self.settings = settings
+
+
+    # ===========================================
+    # CARD BUILDER
+    # ===========================================
+
+    def setting_card(self):
+        fields = {}
+        for key, setting in self.settings.items():
+            options = setting['opt']
+            
+            
+            with ui.element("div").classes(
+                "grid w-full grid-cols-1 gap-3 px-2 py-3 "
+                "border-b border-slate-800 last:border-b-0 "
+                "sm:grid-cols-[minmax(0,1fr)_9rem] sm:items-center"
+            ):
+                with ui.column().classes("min-w-0 gap-1"):
+                    ui.label(key.replace("_", " ").title()).classes(
+                        "text-base font-medium text-slate-100"
+                    )
+                    ui.label(setting["desc"]).classes(
+                        "text-sm text-slate-400 leading-snug"
+                    )
+
+                if options:
+                    field = ui.select(options=options, value=setting["value"])
+
+                else:
+                    field = ui.number(value=setting['value'])
+
+                field.props(
+                        "outlined dense dark bg-color=grey-9 color=teal-4"
+                    ).classes("w-full")
+
+                fields[key] = field
+
+        ui.button("SAVE", on_click=lambda: self._save_form(fields)).classes('w-full rounded-[40px]')
+
+
+    def update_card(self):
+        """
+        Card to contain all controls over the check for update functionality
+        """
+        async def update_check():
+            button.disable()
+            try:
+                system_result, settings_result = await run.io_bound(
+                    self._get_update_status
+                )
+
+                statuses = {
+                    0: ("No changes", "bg-emerald-500/10 text-emerald-300"),
+                    1: ("Changes available", "bg-amber-500/10 text-amber-300"),
+                }
+
+                update_result_section.clear()
+                with update_result_section, ui.element("div").classes(
+                    "mt-3 grid w-full grid-cols-1 gap-2 sm:grid-cols-2"
+                ):
+                    for label, result, pull in (
+                        ("System", system_result, self.update_confirmation),
+                        ("Settings", settings_result, None),
+                    ):
+                        text, color = statuses.get(
+                            result, ("Check failed", "bg-red-500/10 text-red-300")
+                        )
+                        with ui.column().classes(
+                            "w-full gap-3 rounded-xl border border-slate-800 "
+                            "bg-slate-900/50 px-3 py-2"
+                        ):
+                            with ui.row().classes("w-full items-center justify-between gap-2"):
+                                ui.label(label).classes("text-sm font-medium text-slate-100")
+                                ui.label(text).classes(
+                                    f"rounded-full px-2.5 py-1 text-xs font-medium {color}"
+                                )
+                            with ui.row().classes("w-full justify-end gap-2"):
+                                ui.button("Pull", icon="download", on_click=pull).props(
+                                    "outline dense no-caps color=teal-4"
+                                ).classes("rounded-lg px-3")
+                                if label == "Settings":
+                                    ui.button("Push", icon="upload").props(
+                                        "outline dense no-caps color=teal-4"
+                                    ).classes("rounded-lg px-3").disable()
+
+            finally:
+                button.enable()
+
+            
+        with ui.column().classes("w-full gap-0"):
+            with ui.row().classes("w-full justify-end gap-2"):
+                button = ui.button(
+                    "Check for updates", icon="refresh", on_click=update_check
+                ).props("unelevated no-caps color=teal-8").classes(
+                    "w-full sm:w-auto rounded-xl px-4"
+                )
+            update_result_section = ui.column().classes("w-full min-w-0 gap-0")
 
     # ===========================================
     # SETTINGS.json MANAGEMENT
     # ===========================================
 
-    def _save_settings(self, key, value):
-         """
-         Takes the key and value. Should only be called once per setting
-         Should automatically be called on value change
-         """
-         self.settings[key] = value
-         with open(SETTINGS_PATH, "w") as file:
-              json.dump(self.settings, file, indent=4)
+    def _save_form(self, fields):
+        """
+        Save the current settings form
+        """
+        updated = {key: setting.copy() for key, setting in self.settings.items()}
+        for key, field in fields.items():
+            value = field.value
+
+            if value is None or (isinstance(value, str) and not value.strip()):
+                continue
+
+            updated[key]['value'] = value
+
+        try:
+            with open(SETTINGS_PATH, "w") as file:
+                json.dump(self.settings, file, indent=4)
+        except OSError:
+            LOGGER.exception("Could not save settings")
+            ui.notify("Could not save settings", type="negative")
+            return
+
+        # Keep existing dictionaries 
+        for key, setting in updated.items():
+            self.settings[key]["value"] = setting["value"]
+
+        LOGGER.info("Settings saved")
+        ui.notify(message="Settings saved!", type="positive")
+            
 
     def _load_settings(self):
          """
@@ -97,3 +214,59 @@ class SettingsManager:
         else:
             return 0
 
+
+    def _get_update_status(self):
+        try:
+            if self._fetch_check() != 0:
+                return 2,2
+
+            system = git_command(
+            "diff", "--quiet", "origin/main",
+            "--", ".", ":(exclude)settings.json",
+            )
+            settings = git_command(
+                "diff", "--quiet", "origin/main",
+                "--", "settings.json",
+            )
+            return system.returncode, settings.returncode
+        except OSError:
+            LOGGER.exception("Could not check for updates")
+            return 2,2
+
+
+    def settings_push(self):
+        """
+        Pushes the new saved settings
+        """
+        git_command("commit", "--only", "-m", "Update settings (system initialized)", "--", "settings.json")
+        git_command("push", "origin", "main")
+
+        # wait 2 seconds, then do a diff check again to update the card
+        # Calls the card update function
+
+    def settings_pull(self):
+        """
+        Pulls new settings from git
+        """
+
+    def update_pull(self):
+        """
+        System update, pulls from git
+        Then performs a check to update the card as well
+        """
+        print("Updating?")
+
+    async def update_confirmation(self):
+        """
+        Prompts a confirmation to pull the update
+        """
+        with ui.dialog().props("persistent") as dialog, ui.card():
+            ui.label("Confirm Update").classes("text-xl font-bold")
+            ui.label("This will update the application, and force a full reset, the pi will remain on.\nWould you like to proceed?")    
+
+            with ui.row().classes('w-full justify-end'):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False))
+                ui.button("Confirm", on_click=lambda: dialog.submit(True))
+
+        if await dialog:
+            self.update_pull()

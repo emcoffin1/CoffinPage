@@ -10,14 +10,14 @@ import pandas as pd
 
 class TempCard:
     
-    def __init__(self, sensor_name:str, icon_color:str, I2C_bus:int, I2C_address:str):
+    def __init__(self, sensor_name:str, icon_color:str, sensor_id: str):
         """
         Generates the temperature card for the perscribed item
         """
         
         # Sensor info
         self.sensor_name = sensor_name
-        self.sensor_id = sensor_name.lower().strip()
+        self.sensor_id = sensor_id
 
         # Icon color
         self.icon_color = icon_color
@@ -43,8 +43,8 @@ class TempCard:
 
     def card(self):
         with ui.card().style(
-            f'width: 100%; height: {CARD_WIDTH}; '
-            f'min-width: {CARD_WIDTH}; box-sizing: border-box'
+            f'width: 100%; height: {CARD_WIDTH["value"]}; '
+            f'min-width: {CARD_WIDTH["value"]}; box-sizing: border-box'
         ).classes(
             '@container bg-[#171717] text-white cursor-pointer '
             f'border-2 border-{self.icon_color}-500/50 rounded-[40px] p-6 '
@@ -154,7 +154,10 @@ class TempCard:
             if display_time != self._last_displayed_time:
                 self.offline_icon.set_text(display_time)
                 self._last_displayed_time = display_time
-
+    
+    @property
+    def time_since_update(self):
+        return abs(time.monotonic() - self.last_recieved_time)
 
 
 class WeatherCard:
@@ -176,6 +179,7 @@ class WeatherCard:
         self.degF = "℉"
         self.default_list = ["Error", "wi-na", 'wi-na']
         self.card_exists = 0 # This is used to prevent the updater from running
+        self.time_of_update = None  # Set after the first successful weather fetch.
 
 
         # API Info
@@ -185,8 +189,8 @@ class WeatherCard:
 
         self.url = "https://api.open-meteo.com/v1/forecast"
         self.params = {
-            "latitude": LAT,
-            "longitude": LON,
+            "latitude": LAT["value"],
+            "longitude": LON["value"],
             "daily": [
                 "temperature_2m_max", "temperature_2m_min", "weather_code", "sunrise", "sunset"
             ],
@@ -270,19 +274,15 @@ class WeatherCard:
         self.d_df["sunrise"] = pd.to_datetime(d_sunrise, unit="s", utc=True).tz_convert(local_tz)
         d_sunset = daily.Variables(4).ValuesInt64AsNumpy() 
         self.d_df['sunset'] = pd.to_datetime(d_sunset, unit="s", utc=True).tz_convert(local_tz)
-
-
-        # Record successful data update
-        self.time_of_update = time.monotonic()
-
+        
 
         # Reformat Daily dataframe, delete the current day, already addressed in current
         self.d_df["display_time"] = self.d_df["time"].dt.strftime("%a")
         
         # Reformat hourly dataframe, keep current hour, technically unkown otherwise
         self.h_df['display_time'] = self.h_df['time'].dt.strftime("%-I%p")
-        
-        
+        # Signal the page to rebuild once the forecast is ready to display.
+        self.time_of_update = time.monotonic()
         return True
 
 
@@ -302,7 +302,7 @@ class WeatherCard:
 
 
         with ui.card().classes(
-            f'w-full @container min-h-[{CARD_WIDTH}] bg-[#171717] '
+            f'w-full @container min-h-[{CARD_WIDTH["value"]}] bg-[#171717] '
             ''
             'text-white cursor-pointer items-center justify-between '
             f'border-2 border-{self.icon_color}-500/50 rounded-[40px] p-2 '

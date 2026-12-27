@@ -1,23 +1,23 @@
 from imports import Path, SMBus, time, asyncio, run
-from config import LOGGER, i2c_available, I2C_ADDRESS, I2C_BUS, WEATHER_INTERVAL, I2C_TRIED_FLAG
+from config import LOGGER, i2c_available, WEATHER_INTERVAL, SENSOR_SETTINGS
 from objects.app_objects import SENSORS, WEATHERCARD, STORAGEMANAGER
 import config
 
 
 
-def update_temperature(sensor_name: str, temperature: float):
-    for sensor in SENSORS:
-        if sensor.sensor_name == sensor_name:
-            sensor.update(temperature)
-            STORAGEMANAGER.add_sensor_readings(
-                sensor_name,
-                temperature
-            )
-            return True
+def update_temperature(sensor_id: str, temperature: float):
+    try:
+        SENSORS[sensor_id].update(temperature)
+        STORAGEMANAGER.add_sensor_readings(
+            sensor_id,
+            temperature
+        )
 
-    LOGGER.warning(f"Recieved temp for unkown sensor: {sensor_name}")
+    except Exception as e:
+        LOGGER.warning(f"Failed to update {sensor_id} sensor: {e}")
+        return False
 
-    return False
+    return True
 
 def read_server_temperature():
     """Read raspberry pi cpu temp and return Fahrenheit"""
@@ -31,7 +31,7 @@ def read_server_temperature():
         LOGGER.exception("Unable to read server temp")
         return None
 
-def read_i2c_temp(I2C_bus, I2C_address) -> float:
+def read_bmp280_temp(I2C_bus, I2C_address) -> float:
     """Read the I2C temp, only works on Raspberry PI"""
 
     if not i2c_available():
@@ -84,7 +84,7 @@ def read_i2c_temp(I2C_bus, I2C_address) -> float:
 
             LOGGER.warning(
                 'No permission to access I2C bus %d; Bedroom sensor disabled',
-                I2C_BUS
+                I2C_bus
             )
             config.I2C_TRIED_FLAG = True
     
@@ -94,9 +94,12 @@ def read_i2c_temp(I2C_bus, I2C_address) -> float:
 
 
 async def temperature_validity_loop():
+    """
+    Updates the timer object for every sensor every second
+    """
     while True:
         try:
-            for sensor in SENSORS:
+            for sensor in SENSORS.values():
                 sensor._check_if_valid()
 
             WEATHERCARD.update_timer()
@@ -107,26 +110,26 @@ async def temperature_validity_loop():
         await asyncio.sleep(1)
 
 
-async def server_temperature_loop():
-    while True:
-        temperature = await run.io_bound(read_server_temperature)
+# async def server_temperature_loop():
+#     while True:
+#         temperature = await run.io_bound(read_server_temperature)
         
-        if temperature is not None:
-            update_temperature("Server", temperature)
-        await asyncio.sleep(30)
+#         if temperature is not None:
+#             update_temperature("Server", temperature)
+#         await asyncio.sleep(30)
 
 
-async def i2c_temperature_loop():
-    while True:
-        try:
-            temperature = await run.io_bound(read_i2c_temp)
+# async def i2c_temperature_loop():
+#     while True:
+#         try:
+#             temperature = await run.io_bound(read_bmp280_temp)
 
-            if temperature is not None:
-                update_temperature('Bedroom', temperature)
+#             if temperature is not None:
+#                 update_temperature('Bedroom', temperature)
 
-        except Exception:
-            LOGGER.exception("I2C temp loop failed")
-        await asyncio.sleep(30)
+#         except Exception:
+#             LOGGER.exception("I2C temp loop failed")
+#         await asyncio.sleep(30)
 
 async def weather_update():
     while True:
@@ -137,6 +140,83 @@ async def weather_update():
         except Exception:
             LOGGER.exception("Weather update failed")
         
-        await asyncio.sleep(WEATHER_INTERVAL)
+        await asyncio.sleep(WEATHER_INTERVAL["value"])
 
-        
+
+I2C_READERS = {
+        "bmp280": read_bmp280_temp,
+    }
+
+async def read_local_temperature(id, source):
+    """
+    Global sensor reader function
+    """
+    sens_type = source["type"]
+    # CPU Reader
+    if sens_type == "cpu":
+        return await run.io_bound(read_server_temperature)
+
+    # I2C Reader
+    if sens_type == "i2c":
+        reader = I2C_READERS[source['driver']]
+        address = source["address"]
+
+        if isinstance(address, str):
+            address = int(address, 0)
+
+        return await run.io_bound(reader, source["bus"], address)
+
+    raise ValueError
+
+
+
+
+async def local_temperature_loop():
+
+    # Next poll is meant to ensure the first poll happens immediately, instead of 30 seconds later
+    next_poll = {}
+
+    while True:
+        # Iterate through each sensor
+        for sensor in SENSOR_SETTINGS:
+            source = sensor["source"]
+
+            # Skip if disabled or a remote sensor
+            if not sensor.get("enabled", True) or source['type'] == "remote":
+                continue
+
+            sensor_id = sensor["id"]
+
+            # grab the correct card object
+            card = SENSORS.get(sensor_id)
+
+            # Check if it's time to assess this card
+            now = time.monotonic()
+            if now < next_poll.get(sensor_id, 0):
+                continue
+
+            interval = sensor.get('interval_seconds', 30)
+            next_poll[sensor_id] = now + interval
+
+            try:
+                # Attempt to read the temp
+                reading = await read_local_temperature(sensor_id, source)
+                if reading is None:
+                    continue
+
+                reading += sensor.get("offset_f", 0)
+                update_temperature(
+                    sensor_id,
+                    reading
+                )
+                    
+            except Exception as e:
+                LOGGER.exception(f"Invalid sensor type: {sensor_id}, {source['type']}")
+
+        await asyncio.sleep(1)            
+
+
+
+
+
+

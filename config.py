@@ -8,11 +8,11 @@ DATA_ROOT = PROJECT_ROOT / "data"
 SETTINGS_PATH = PROJECT_ROOT / "settings.json"
 SENSORS_PATH = PROJECT_ROOT / "sensors.json" 
 
-with(SETTINGS_PATH, "r") as file:
-    SETTINGS = json.load()
+with open(SETTINGS_PATH, "r") as file:
+    SETTINGS = json.load(file)
 
 # == Storage
-RETENTION_DAYS = SETTINGS['RETENTION_DAYS']
+RETENTION_SECONDS = 300
 FLUSH_INTERVALS = SETTINGS['FLUSH_INTERVALS']
 BATCH_SIZE = SETTINGS['BATCH_SIZE']
 
@@ -31,8 +31,8 @@ LOGGER = logging.getLogger("CoffinLogger")
 
 
 
-with(SENSORS_PATH, "r") as file:
-    SENSOR_SETTINGS = json.load()
+with open(SENSORS_PATH, "r") as file:
+    SENSOR_SETTINGS = json.load(file)
 
 
 CARD_COLUMNS = SETTINGS['CARD_COLUMNS']
@@ -44,6 +44,7 @@ DECO_PASSWORD = os.environ.get("DECO_PASSWORD")
 DECO_USERNAME = os.environ.get("DECO_USERNAME", "admin").strip() or "admin"
 TAILSCALE_API = os.environ.get("TAILSCALE_API")
 NETWORK_RESFRESH_RATE_S = SETTINGS['NETWORK_REFRESH_RATE']
+NETWORK_ICON_PX = 20
 
 LAT = SETTINGS["LAT"]
 LON = SETTINGS["LON"]
@@ -101,7 +102,7 @@ def meteocon_image(icon: str):
     return f'/meteocons/fill/{icon}.svg'
 
 def card_width(units:float, gaps:float) -> str:
-    return f'calc({units} * {CARD_WIDTH} + {gaps} * 1rem)'
+    return f'calc({units} * {CARD_WIDTH["value"]} + {gaps} * 1rem)'
 
 def i2c_available() -> bool:
     return I2C_DEVICE.exists()
