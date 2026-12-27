@@ -8,6 +8,8 @@ from services import (temperature_validity_loop, weather_update,
                         network_refresh_loop, device_info, device_cards, local_temperature_loop)
 
 
+# TEST BLOCK
+
 # ========= #
 # File Init #
 # ========= #
