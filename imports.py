@@ -8,6 +8,7 @@ import sqlite3
 import threading
 import subprocess
 from smbus2 import SMBus
+from functools import partial
 from nicegui import ui, run, background_tasks, app
 import webcolors
 from pathlib import Path

@@ -1,4 +1,4 @@
-from imports import json, ui, run
+from imports import json, ui, run, partial
 from config import SETTINGS_PATH, git_command, LOGGER
 
 class SettingsManager:
@@ -70,9 +70,9 @@ class SettingsManager:
                 with update_result_section, ui.element("div").classes(
                     "mt-3 grid w-full grid-cols-1 gap-2 sm:grid-cols-2"
                 ):
-                    for label, result, pull in (
-                        ("System", system_result, self.update_confirmation),
-                        ("Settings", settings_result, None),
+                    for label, result, pull, push in (
+                        ("System", system_result, self.update_confirmation, None),
+                        ("Settings", settings_result, self.pull_settings_confirmation, self.push_settings_confirmation),
                     ):
                         text, color = statuses.get(
                             result, ("Check failed", "bg-red-500/10 text-red-300")
@@ -87,13 +87,13 @@ class SettingsManager:
                                     f"rounded-full px-2.5 py-1 text-xs font-medium {color}"
                                 )
                             with ui.row().classes("w-full justify-end gap-2"):
-                                ui.button("Pull", icon="download", on_click=pull).props(
+                                ui.button("Pull", icon="download", on_click=partial(pull, update_check)).props(
                                     "outline dense no-caps color=teal-4"
                                 ).classes("rounded-lg px-3")
                                 if label == "Settings":
-                                    ui.button("Push", icon="upload").props(
+                                    ui.button("Push", icon="upload", on_click=partial(push, update_check)).props(
                                         "outline dense no-caps color=teal-4"
-                                    ).classes("rounded-lg px-3").disable()
+                                    ).classes("rounded-lg px-3")
 
             finally:
                 button.enable()
@@ -238,9 +238,10 @@ class SettingsManager:
         """
         Pushes the new saved settings
         """
-        git_command("commit", "--only", "-m", "Update settings (system initialized)", "--", "settings.json")
-        git_command("push", "origin", "main")
-
+        # git_command("commit", "--only", "-m", "Update settings (system initialized)", "--", "settings.json")
+        # git_command("push", "origin", "main")
+        print("Pushing settings")
+        
         # wait 2 seconds, then do a diff check again to update the card
         # Calls the card update function
 
@@ -248,15 +249,20 @@ class SettingsManager:
         """
         Pulls new settings from git
         """
+        fetch = self._fetch_check()
+        if fetch == 0:
+            git_command('restore', "--source=origin/main", "--worktree", "--", 'settings.json')
+        print("Pulling settings")
 
     def update_pull(self):
         """
         System update, pulls from git
         Then performs a check to update the card as well
         """
+        git_command("pull", "--ff-only", "origin", "main")
         print("Updating?")
 
-    async def update_confirmation(self):
+    async def update_confirmation(self, refresh):
         """
         Prompts a confirmation to pull the update
         """
@@ -269,4 +275,37 @@ class SettingsManager:
                 ui.button("Confirm", on_click=lambda: dialog.submit(True))
 
         if await dialog:
-            self.update_pull()
+            await run.io_bound(self.update_pull)
+            await refresh()
+
+    async def push_settings_confirmation(self, refresh):
+        """
+        Prompts for settings update (push)
+        """
+        with ui.dialog().props("persistent") as dialog, ui.card():
+            ui.label("Confirm Settings Update").classes("text-xl font-bold")
+            ui.label("This will update the settings on the GIT repo, and will have no effect on local settings.\nThis is recommended if you've updated your local settings already, and would like them to be persistent.\nWould you like to proceed?")    
+
+            with ui.row().classes('w-full justify-end'):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False))
+                ui.button("Confirm", on_click=lambda: dialog.submit(True))
+
+        if await dialog:
+            await run.io_bound(self.settings_push)
+            await refresh()
+
+    async def pull_settings_confirmation(self, refresh):
+        """
+        Prompts for settings update (pull)
+        """
+        with ui.dialog().props("persistent") as dialog, ui.card():
+            ui.label("Confirm Settings Update").classes("text-xl font-bold")
+            ui.label("This will update the settings on the local repo, pulling from the system mandated settings.\nThis will wipe your local settings.\nWould you like to proceed?")    
+
+            with ui.row().classes('w-full justify-end'):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False))
+                ui.button("Confirm", on_click=lambda: dialog.submit(True))
+
+        if await dialog:
+            await run.io_bound(self.settings_pull)
+            await refresh()
