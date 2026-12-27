@@ -127,7 +127,7 @@ class SettingsManager:
 
         try:
             with open(SETTINGS_PATH, "w") as file:
-                json.dump(self.settings, file, indent=4)
+                json.dump(updated, file, indent=4)
         except OSError:
             LOGGER.exception("Could not save settings")
             ui.notify("Could not save settings", type="negative")
@@ -234,49 +234,19 @@ class SettingsManager:
             return 2,2
 
 
+    # ===========================================
+    # PUSH PULL FUNCTIONS
+    # ===========================================
+
     def settings_push(self):
         """
         Pushes the new saved settings
         """
-        # git_command("commit", "--only", "-m", "Update settings (system initialized)", "--", "settings.json")
-        # git_command("push", "origin", "main")
-        print("Pushing settings")
-        
-        # wait 2 seconds, then do a diff check again to update the card
-        # Calls the card update function
+        commit = git_command("commit", "--only", "-m", "Update settings (system initialized)", "--", "settings.json")
+        if commit.returncode != 0:
+            return commit
 
-    def settings_pull(self):
-        """
-        Pulls new settings from git
-        """
-        fetch = self._fetch_check()
-        if fetch == 0:
-            git_command('restore', "--source=origin/main", "--worktree", "--", 'settings.json')
-        print("Pulling settings")
-
-    def update_pull(self):
-        """
-        System update, pulls from git
-        Then performs a check to update the card as well
-        """
-        git_command("pull", "--ff-only", "origin", "main")
-        print("Updating?")
-
-    async def update_confirmation(self, refresh):
-        """
-        Prompts a confirmation to pull the update
-        """
-        with ui.dialog().props("persistent") as dialog, ui.card():
-            ui.label("Confirm Update").classes("text-xl font-bold")
-            ui.label("This will update the application, and force a full reset, the pi will remain on.\nWould you like to proceed?")    
-
-            with ui.row().classes('w-full justify-end'):
-                ui.button("Cancel", on_click=lambda: dialog.submit(False))
-                ui.button("Confirm", on_click=lambda: dialog.submit(True))
-
-        if await dialog:
-            await run.io_bound(self.update_pull)
-            await refresh()
+        return git_command("push", "origin", "main")     
 
     async def push_settings_confirmation(self, refresh):
         """
@@ -291,8 +261,27 @@ class SettingsManager:
                 ui.button("Confirm", on_click=lambda: dialog.submit(True))
 
         if await dialog:
-            await run.io_bound(self.settings_push)
+            results = await run.io_bound(self.settings_push)
+            
+            if results.returncode == 0:
+                ui.notify("Settings pushed", type='positive')
+            
+            else:
+                LOGGER.warning("Settings push failed: %s", results.stderr or results.stdout)
+                ui.notify("Settings push failed. Check the logs", type='negative')
+
             await refresh()
+       
+
+    def settings_pull(self):
+        """
+        Pulls new settings from git
+        """
+        fetch = self._fetch_check()
+        if fetch == 0:
+            print("Pulling settings")
+            return git_command('restore', "--source=origin/main", "--worktree", "--", 'settings.json')
+
 
     async def pull_settings_confirmation(self, refresh):
         """
@@ -306,6 +295,49 @@ class SettingsManager:
                 ui.button("Cancel", on_click=lambda: dialog.submit(False))
                 ui.button("Confirm", on_click=lambda: dialog.submit(True))
 
+        
         if await dialog:
-            await run.io_bound(self.settings_pull)
+            results = await run.io_bound(self.settings_pull)
+            
+            if results.returncode == 0:
+                ui.notify("Settings pulled", type='positive')
+            
+            else:
+                LOGGER.warning("Settings pull failed: %s", results.stderr or results.stdout)
+                ui.notify("Settings pull failed. Check the logs", type='negative')
+                
+            await refresh()
+        
+    def update_pull(self):
+        """
+        System update, pulls from git
+        Then performs a check to update the card as well
+        """
+        print("Updating?")
+
+        return git_command("pull", "--ff-only", "origin", "main")
+        
+    async def update_confirmation(self, refresh):
+        """
+        Prompts a confirmation to pull the update
+        """
+        with ui.dialog().props("persistent") as dialog, ui.card():
+            ui.label("Confirm Update").classes("text-xl font-bold")
+            ui.label("This will update the application, and force a full reset, the pi will remain on.\nWould you like to proceed?")    
+
+            with ui.row().classes('w-full justify-end'):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False))
+                ui.button("Confirm", on_click=lambda: dialog.submit(True))
+
+       
+        if await dialog:
+            results = await run.io_bound(self.update_pull)
+            
+            if results.returncode == 0:
+                ui.notify("Update pulled", type='positive')
+            
+            else:
+                LOGGER.warning("Update pull failed: %s", results.stderr or results.stdout)
+                ui.notify("Update pull failed. Check the logs", type='negative')
+                
             await refresh()
