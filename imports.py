@@ -7,6 +7,8 @@ import asyncio
 import sqlite3
 import threading
 import subprocess
+from uuid import uuid4
+from enum import IntEnum
 from smbus2 import SMBus
 from functools import partial
 from nicegui import ui, run, background_tasks, app

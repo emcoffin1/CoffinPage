@@ -8,9 +8,11 @@ class SettingsManager:
      - Display and edit settings.json
      - Perform various git operations
     """
-    def __init__(self, settings):
+    def __init__(self, settings, add_notification):
         self.settings = settings
 
+        # Notification manager 
+        self.add_notification = add_notification
 
     # ===========================================
     # CARD BUILDER
@@ -313,9 +315,17 @@ class SettingsManager:
         System update, pulls from git
         Then performs a check to update the card as well
         """
-        print("Updating?")
+        before = git_command('rev-parse', "HEAD")
+        if before.returncode != 0:
+            return before, False
 
-        return git_command("pull", "--ff-only", "origin", "main")
+        result = git_command("pull", "--ff-only", "origin", "main")
+        if result.returncode != 0:
+            return result, False
+
+        after = git_command("rev-parse", "HEAD")
+        return after, before.stdout.strip() != after.stdout.strip()
+         
         
     async def update_confirmation(self, refresh):
         """
@@ -331,13 +341,17 @@ class SettingsManager:
 
        
         if await dialog:
-            results = await run.io_bound(self.update_pull)
+            results, changed = await run.io_bound(self.update_pull)
             
-            if results.returncode == 0:
-                ui.notify("Update pulled", type='positive')
             
-            else:
+            if results.returncode != 0:
                 LOGGER.warning("Update pull failed: %s", results.stderr or results.stdout)
                 ui.notify("Update pull failed. Check the logs", type='negative')
-                
+
+            elif changed:
+                ui.notify("Update pulled", type='positive')
+
+            else:
+                ui.notify("Already up to date")
+
             await refresh()

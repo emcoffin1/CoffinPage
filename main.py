@@ -1,14 +1,13 @@
-from imports import ui, run, app, background_tasks, webcolors, asyncio
+from imports import ui, run, app, background_tasks, asyncio
 from config import (
     LOGGER, CARD_COLUMNS,
     CARD_WIDTH, card_width, FLUSH_INTERVALS
     )
-from objects import SENSORS, WEATHERCARD, STORAGEMANAGER, SETTINGSMANAGER
+from objects import SENSORS, WEATHERCARD, STORAGEMANAGER, SETTINGSMANAGER, NOTIFICATIONMANAGER
 from services import (temperature_validity_loop, weather_update,
-                        network_refresh_loop, device_info, device_cards, local_temperature_loop)
+                        network_refresh_loop, device_info, device_cards, mesh_nodes, local_temperature_loop)
 
 
-# TEST BLOCK
 
 # ========= #
 # File Init #
@@ -28,6 +27,22 @@ ui.add_head_html("""
                 font-family: 'Ubuntu', sans-serif;
                 background-color: #0f172a;
             }
+
+    .section-banner {
+        background: rgba(4, 47, 46, 0.6);
+        color: white;
+        padding: 1rem 1.5rem;
+    }
+
+    .section-banner .q-icon {
+        color: #5eead4;
+    }
+
+    .section-banner .q-item__label {
+        font-size: 1.5rem;
+        line-height: 2rem;
+        font-weight: 700;
+    }
 
     .device-grid {
         display: grid;
@@ -123,7 +138,8 @@ async def storage_flush_loop():
         await asyncio.sleep(FLUSH_INTERVALS["value"])
 
 def header():
-    with ui.header().classes('items-center justify-between bg-[#171717]/90 backdrop-blur-lg '):
+    with ui.header().classes('items-center gap-3 bg-teal-950 text-white backdrop-blur-lg'):
+        ui.icon('dns').classes('text-xl text-teal-300')
         ui.label("Coffin Web Server").classes('text-xl font-bold')
 
         # with ui.row():
@@ -134,6 +150,8 @@ def navigation(active_page):
     pages = [
         ("Home", "/", 'home'),
         ("Network", "/network", "lan"),
+        ("Storage", "/storage", "storage"),
+        ("Notifications", None, "notifications"),
         ("Settings", "/settings", "settings"),
     ]
 
@@ -147,9 +165,10 @@ def navigation(active_page):
     ):
         for name, path, icon in pages:
             selected = name == active_page
-
+            on_click = None if path is None else (lambda p=path: ui.navigate.to(p))
+            
             with ui.button(
-                on_click=lambda p=path: ui.navigate.to(p)
+                on_click=on_click
             ).props('flat no-caps').classes(
                 'min-w-16 px-3 py-2 rounded-xl'
                 + (
@@ -162,6 +181,9 @@ def navigation(active_page):
                 with ui.column().classes('items-center gap-1'):
                     ui.icon(icon).classes('text-xl')
                     ui.label(name).classes('text-xs')
+
+                if path is None:
+                    NOTIFICATIONMANAGER.open_menu()
 
 @app.on_startup
 async def start_background_tasks():
@@ -276,38 +298,31 @@ def network_page():
         # Device configuration side
         with ui.element('div').style(
             f'width: min(100%, {card_width(5,4)})'
-        ).classes(f'max-w-[{card_width(5,4)}] gap-4'):
+        ).classes('flex flex-col gap-4'):
 
-
-            
-            color = 'green'
-            r,g,b = webcolors.name_to_rgb(color)
 
             # Node Section
-
+            mesh_nodes({'mac': None})
             
             # Device Section
             with ui.column().classes(
-                f'w-full min-w-0 '
-                'items-center bg-slate-900 '
-                'overflow-hidden '
-                f'border-2 border-{color}-500/50 rounded-[40px] '
-                f'shadow-[0_0_20px_rgba({r},{g},{b},0.25)] '
-                'hover:shadow-transparent'
+                'w-full min-w-0 items-center overflow-hidden rounded-[40px] '
+                'border-2 border-teal-500/40 bg-slate-900 text-white shadow-lg'
                 ):
                 # Header
-                with ui.row().classes(
-                        'w-full items-center justify-between bg-teal-500 '
-                        'px-10 pt-4 pb-4 flex-nowrap'
-                    ):
-                    ui.label("Device Overview").classes('text-2xl font-bold text-white')
+                with ui.row().classes('section-banner w-full items-center justify-between gap-3'):
+                    with ui.row().classes('items-center gap-3'):
+                        ui.icon('devices').classes('text-xl')
+                        ui.label("Device overview").classes('text-2xl font-bold')
 
                     with ui.dialog() as dialog, ui.card():
                         ui.label("Device Configuration")
                         ui.label("Configure the names of the devices here")
                         ui.button("Close", on_click=dialog.close)
                 
-                    ui.button(text="Configure", on_click=dialog.open)
+                    ui.button(text="Configure", on_click=dialog.open).props(
+                        'outline dense no-caps color=teal-3'
+                    ).classes('rounded-xl px-3')
 
                 # Info card, pass is due to it being empty on init
                 with ui.column().classes('w-full gap-2') as info_container:
@@ -345,6 +360,13 @@ def network_page():
     navigation('Network')
 
 
+@ui.page("/storage")
+def storage_page():
+    header()
+
+    navigation("Storage")
+
+
 @ui.page('/settings')
 def settings_page():
     """
@@ -367,22 +389,19 @@ def settings_page():
                 ).style(f'width: min(100%, {card_width(5,4)})'):
         
 
-            color = 'green'
-            r,g,b = webcolors.name_to_rgb(color)
-
             # Applicaiton Settings dropdown 
             with ui.expansion("Application settings", icon="settings", value=False).classes(
                 "w-full min-w-0 overflow-hidden rounded-[40px] "
-                "border border-slate-700 bg-[#171717] text-white"
-            ):
+                "border-2 border-teal-500/40 bg-slate-900 text-white shadow-lg"
+            ).props('dark header-class=section-banner'):
                 with ui.column().classes("w-full gap-2 p-4"):
                     SETTINGSMANAGER.setting_card()
 
             # Update check
             with ui.expansion("Update check", icon="system_update_alt", value=False).classes(
                 "w-full min-w-0 overflow-hidden rounded-[40px] "
-                "border border-slate-700 bg-[#171717] text-white"
-            ):
+                "border-2 border-teal-500/40 bg-slate-900 text-white shadow-lg"
+            ).props('dark header-class=section-banner'):
                 with ui.column().classes("w-full gap-2 p-4"):
                     SETTINGSMANAGER.update_card()
 

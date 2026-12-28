@@ -7,6 +7,7 @@ ASSET_ROOT = PROJECT_ROOT / "assets"
 DATA_ROOT = PROJECT_ROOT / "data"
 SETTINGS_PATH = PROJECT_ROOT / "settings.json"
 SENSORS_PATH = PROJECT_ROOT / "sensors.json" 
+NOTICE_PATH = PROJECT_ROOT / "notifications.jsonl"
 
 with open(SETTINGS_PATH, "r") as file:
     SETTINGS = json.load(file)

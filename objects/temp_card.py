@@ -10,10 +10,12 @@ import pandas as pd
 
 class TempCard:
     
-    def __init__(self, sensor_name:str, icon_color:str, sensor_id: str):
+    def __init__(self, sensor_name:str, icon_color:str, sensor_id: str, add_notification):
         """
         Generates the temperature card for the perscribed item
         """
+        # Notification handler
+        self.add_notification = add_notification
         
         # Sensor info
         self.sensor_name = sensor_name
@@ -165,7 +167,10 @@ class WeatherCard:
     WeatherCard is meant to function similarly to TempCard, but instead uses the Open-Meteo API to show the local weather info
     https://erikflowers.github.io/weather-icons/?utm_source=chatgpt.com is the location for the weather icons
     """
-    def __init__(self, sensor_name, icon_color:str, wide:bool=True):
+    def __init__(self, sensor_name, icon_color:str, add_notification):
+        # Notice handler
+        self.add_notification = add_notification
+
         cache_session = requests_cache.CachedSession('.cache', expire_after=300)
         retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
         self.openmeteo = openmeteo_requests.Client(session=retry_session)
@@ -175,7 +180,6 @@ class WeatherCard:
         self.icon_color = icon_color
         rgba_temp = webcolors.name_to_rgb(icon_color)
         self.icon_rgba = f"{rgba_temp.red},{rgba_temp.green},{rgba_temp.blue}"
-        self.wide = wide
         self.degF = "℉"
         self.default_list = ["Error", "wi-na", 'wi-na']
         self.card_exists = 0 # This is used to prevent the updater from running
@@ -312,9 +316,11 @@ class WeatherCard:
 
             # Header
             with ui.row().classes(
-                'w-full items-center justify-between p-1'
+                'section-banner w-full items-center justify-between gap-3 rounded-[28px]'
             ):
-                ui.label('Weather').classes('text-white text-2xl font-bold')
+                with ui.row().classes('items-center gap-3'):
+                    ui.icon('cloud').classes('text-xl')
+                    ui.label('Weather').classes('text-2xl font-bold')
                 self.updated_at = ui.label(text="-").classes('text-xs text-slate-400')
                                     
 

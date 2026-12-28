@@ -1,1 +1,1 @@
-print(5+None)
+print("test".title())

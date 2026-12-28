@@ -15,7 +15,10 @@ class TempStorageManager:
     3.2.2. Current weather readings 
     3.2.3. Daily weather readings
     """
-    def __init__(self):
+    def __init__(self, add_notification):
+        # Notification manager
+        self.add_notification = add_notification
+
         self.queue = []
         self.lock = threading.Lock()
 

@@ -26,13 +26,18 @@ class NetworkManager:
     -- tailscale, deco wireless, deco wired
     - If new device is added, allow for configuration of device name
     """
-    def __init__(self):
+    def __init__(self, add_notification):
+        # Notice handler
+        self.add_notifcation = add_notification
+
         self.host = DECO_HOST
         self.user = DECO_USERNAME
+        
         self.pswd = DECO_PASSWORD
         self.verify_ssl = self._configure_deco()
         self.path = PROJECT_ROOT / "data" / "network_devices.pkl"
         self.success = True
+        self._mesh_snapshot = (False, None)
                 
         self._generate_dataframe()
 
@@ -87,7 +92,7 @@ class NetworkManager:
         """
         checked_at = int(time.time() * 1000)
 
-        nodes = []
+        nodes = None
         devices = []
                 
 
@@ -139,23 +144,29 @@ class NetworkManager:
 
                 
             try:
-                # Pull the node items
-                node_list_deco = self.router.get_mesh_nodes()
-                
-                # Create and add the node objects
-                for node in node_list_deco:
-                    nodes.append(
-                        {
-                            "node_ip":str(node._ipaddr),
-                            "node_mac":str(node._macaddr),
-                            "node_model":node.model,
-                            "node_role":node.role,
-                            "node_status":node.status,
-                            "name":node.name,
-                            "is_node": True
-                            
-                        }
-                    )
+                nodes = [
+                    {
+                        "node_mac": node.macaddr,
+                        "parent_mac": getattr(node, "parent_macaddr", None),
+                        "node_ip": node.ipaddr,
+                        "name": node.name or node.model or node.macaddr,
+                        "node_model": node.model,
+                        "node_role": node.role,
+                        "node_status": node.status,
+                        "hardware_version": getattr(node, "hardware_version", None),
+                        "firmware_version": getattr(node, "firmware_version", None),
+                        "internet_status": getattr(node, "internet_status", None),
+                        "signal_2g": getattr(node, "signal_2g", None),
+                        "signal_5g": getattr(node, "signal_5g", None),
+                        "rx_rate_2g": getattr(node, "rx_rate_2g", None),
+                        "tx_rate_2g": getattr(node, "tx_rate_2g", None),
+                        "rx_rate_5g": getattr(node, "rx_rate_5g", None),
+                        "tx_rate_5g": getattr(node, "tx_rate_5g", None),
+                        "wired_ports": getattr(node, "wired_ports", None),
+                    }
+                    for node in self.router.get_mesh_nodes()
+                    if node.macaddr
+                ]
 
                 LOGGER.info("Deco mesh nodes recorded")
                 
@@ -221,10 +232,12 @@ class NetworkManager:
 
         # Call deco devices and tailscale devices
         deco_devices, deco_nodes = self._read_deco_devices()
+        # Keep live topology separate from the saved client history.
+        self._mesh_snapshot = (True, deco_nodes)
         tailscale_devices = self._read_tailscale()
 
-        if deco_devices is not None and tailscale_devices is not None and deco_nodes is not None:
-            devices = deco_devices + tailscale_devices + deco_nodes
+        if deco_devices is not None and tailscale_devices is not None:
+            devices = deco_devices + tailscale_devices
 
         else:
             return None
@@ -233,7 +246,7 @@ class NetworkManager:
         # Update device items
         for device in devices:
             # Find existing device by name
-            match = self.devices["name"] == device["name"]
+            match = (self.devices["name"] == device["name"]) & ~self.devices["is_node"].eq(True)
 
             if match.any():
                 # Update existing
@@ -288,10 +301,8 @@ class NetworkManager:
         return rows
 
     def pull_nodes(self):
-        """
-        
-        """
-        pass
+        """Return whether Deco was polled and the node list from its latest poll."""
+        return self._mesh_snapshot
 
     
 
