@@ -1,4 +1,4 @@
-from imports import os, logging, Path, subprocess, json
+from imports import os, logging, Path, subprocess, json, datetime, ZoneInfo
 from dotenv import load_dotenv
 
 
@@ -96,6 +96,7 @@ I2C_ADDRESS = 0x76
 BEDROOM_TEMPERATURE_OFFSET_F = -5.0
 I2C_TRIED_FLAG = False
 
+
 def weather_html(link: str, size: str = "3rem"):
     return f'<i class="wi {link} forecast-icon" style="font-size: {size};"></i>'
 
@@ -115,3 +116,6 @@ def git_command(*args):
         capture_output=True,
         text=True
     )
+
+def pacific_time():
+    return datetime.now(ZoneInfo("America/Los_Angeles"))

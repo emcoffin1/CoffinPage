@@ -1,0 +1,3 @@
+{"id": "ef303b43-be6d-4455-b733-3dc17a91b4fa", "time": "2026-12-29T08:24:44.485118-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "d59025a3-500d-4e7c-8373-f9e3025254c9", "time": "2026-12-29T08:24:44.485706-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "3180d466-57e7-4a85-9717-17603e2bcafd", "time": "2026-12-29T08:24:44.485830-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}

@@ -44,6 +44,15 @@ ui.add_head_html("""
         font-weight: 700;
     }
 
+    .notification-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: #3b9e92 #0f172a;
+    }
+
+    .notification-scroll:hover {
+        scrollbar-color: #5eead4 #0f172a;
+    }
+
     .device-grid {
         display: grid;
         grid-template-columns: repeat(2,minmax(0,1fr));
@@ -179,7 +188,26 @@ def navigation(active_page):
             ):
 
                 with ui.column().classes('items-center gap-1'):
-                    ui.icon(icon).classes('text-xl')
+                    # ui.icon(icon).classes('text-xl')
+
+                    with ui.element("div").classes("relative"):
+                        ui.icon(icon).classes("text-xl")
+
+                        if path is None:  # Notifications is the only item without a page
+                            badge = ui.badge("", color=None).props("floating rounded")
+
+                            def update_badge():
+                                unread = sum(
+                                    not notice.get("acknowledged", False)
+                                    for notice in NOTIFICATIONMANAGER.active_notifications
+                                )
+                                badge.set_text(str(unread))
+                                badge.set_visibility(unread > 0)
+                                badge.classes(replace=NOTIFICATIONMANAGER.worse_notice)
+
+                            update_badge()
+                            ui.timer(1.0, update_badge)
+
                     ui.label(name).classes('text-xs')
 
                 if path is None:

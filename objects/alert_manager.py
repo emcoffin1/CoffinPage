@@ -1,5 +1,5 @@
-from imports import ui, IntEnum, uuid4, time, json
-from config import NOTICE_PATH
+from imports import ui, IntEnum, uuid4, json, datetime
+from config import NOTICE_PATH, pacific_time
 
 class Severity(IntEnum):
     SUCCESS = 15
@@ -18,14 +18,14 @@ class AlertManager:
     Notification item:
     {
     "id": uuid4(?)
-    "time": monotonic
+    "time": Pacific ISO 8601 timestamp with UTC offset
     "severity": str (error, alert, etc)
     "message": str
     "acknowledged": bool
     }
     """
     def __init__(self):
-        self.active_notifications = None
+        self.active_notifications = self._load_unacknowledged()
 
         self.SEVERITY_STYLES = {
             Severity.CRITICAL: ("bg-rose-500/15 text-rose-300", "dangerous"),
@@ -35,25 +35,46 @@ class AlertManager:
             Severity.SUCCESS: ("bg-emerald-500/15 text-emerald-300", "check_circle"),
         }
 
-        self.active_notifications = [
-            {
-                "id": uuid4(),
-                "time": time.monotonic(),
-                "severity": Severity.WARNING,
-                "message": "Test message, this has gone correct",
-                "acknowledged": False
-            }
-        ]
+
+
+
 
     def open_menu(self):
-        
+        """
+        Opens the notification menu item
+        """
         # Actual popup menu
         with ui.menu().props('dark anchor="top middle" self="bottom middle"').classes(
             'overflow-hidden rounded-2xl border border-teal-500/30 bg-slate-900 text-white shadow-xl'
         ) as menu:
             menu.props['offset'] = [0, 8]
 
+            def unread_ids():
+                # Compare IDs so a replacement notice is detected even if the count stays the same.
+                return tuple(
+                    notice['id'] for notice in self.active_notifications
+                    if not notice.get('acknowledged', False)
+                )
+
+            rendered_ids = unread_ids()
             self.render_notices()
+
+            def refresh_if_changed():
+                nonlocal rendered_ids
+                current_ids = unread_ids()
+                if current_ids != rendered_ids:
+                    rendered_ids = current_ids
+                    self.render_notices.refresh()
+
+            def refresh_while_open():
+                # Refresh from the UI timer only while the menu is visible.
+                if menu.value:
+                    refresh_if_changed()
+
+            # Catch up on open, then check for changes while the menu stays open.
+            menu.on('show', refresh_if_changed)
+            ui.timer(1.0, refresh_while_open)
+            
 
     @ui.refreshable
     def render_notices(self):
@@ -77,7 +98,7 @@ class AlertManager:
                     )
 
             # Notifcation column drawer
-            with ui.column().classes('w-full max-h-80 gap-2 overflow-y-auto p-3'):
+            with ui.column().classes('notification-scroll w-full max-h-80 gap-2 overflow-y-auto p-3'):
                 if not notifications:
                     with ui.row().classes('w-full items-center gap-3 rounded-xl bg-slate-800/50 p-3'):
                         ui.icon('notifications_none').classes('text-xl text-slate-400')
@@ -95,11 +116,20 @@ class AlertManager:
                         with ui.element('div').classes(f'grid h-9 w-9 shrink-0 place-items-center rounded-xl {tone}'):
                             ui.icon(icon).classes('text-lg')
 
-                        # Severity and message
+                        # Severity, message, and time since
                         with ui.column().classes('min-w-0 flex-1 gap-1'):
                             ui.label(severity.name.title()).classes('text-xs font-medium text-slate-400')
                             if notice.get('message'):
                                 ui.label(notice['message']).classes('break-words text-sm leading-snug text-slate-200')
+                            age_label = ui.label(self._time_since_notice(notice['time'])).classes('break-words text-xs leading-snug text-slate-600 font-small')
+
+                            ui.timer(
+                                1.0,
+                                lambda label=age_label, started=notice['time']: label.set_text(
+                                    self._time_since_notice(started)
+                                )
+                            )
+
 
                         def acknowledge(event, notice_id):
                             if event.value:
@@ -119,7 +149,7 @@ class AlertManager:
         """
         new_notice = {
                         "id": str(uuid4()),
-                        "time": time.monotonic(),
+                        "time": pacific_time().isoformat(),
                         "severity": severity,
                         "message": message.title(),
                         "acknowledged": False
@@ -136,7 +166,7 @@ class AlertManager:
         """
 
         with NOTICE_PATH.open(encoding="utf-8") as file:
-            notices = [json.laods(line) for line in file if line.strip()]
+            notices = [json.loads(line) for line in file if line.strip()]
 
         notice = next((n for n in notices if n["id"] == notification_id), None)
         if notice is None:
@@ -158,3 +188,63 @@ class AlertManager:
                 return
 
         return True
+
+    @property
+    def worse_notice(self):
+        """
+        Determines the worst active notification and returns its color
+        """
+
+        values = max(
+            (
+                Severity(notice["severity"])
+                for notice in self.active_notifications
+                if not notice.get("acknowledged", False)
+            ),
+            default=Severity.INFO,
+        )
+        return self.SEVERITY_STYLES[values][0]
+        
+
+    def _load_unacknowledged(self):
+        """
+        Loads the unacknowledged notices from the jsonl
+        Ensures user doesn't miss a notice due to restart
+        """
+        try:
+            with NOTICE_PATH.open(encoding="utf-8") as file:
+                notices = []
+                for line in file:
+                    if not line.strip():
+                        continue
+                    # Get the notice
+                    notice = json.loads(line)
+                    if not notice.get("acknowledged", False):
+                        notice["severity"] = Severity(notice["severity"])
+                        notices.append(notice)
+
+                return notices
+        except FileNotFoundError:
+            return []
+
+
+    def _time_since_notice(self, notice_time):
+        # Older notices stored a monotonic number without a calendar timestamp.
+        if not isinstance(notice_time, str):
+            return "Age unavailable"
+        try:
+            created_at = datetime.fromisoformat(notice_time)
+        except ValueError:
+            return "Age unavailable"
+        if created_at.tzinfo is None:
+            return "Age unavailable"
+
+        # Compare absolute instants so the age stays correct across PST/PDT changes.
+        delta = max(0, pacific_time().timestamp() - created_at.timestamp())
+
+        if delta < 60:
+            return f"{int(delta)}s"
+        elif 60 <= delta < 3600:
+            return f"{int(delta//60)}m"
+        else:
+            return f"{int(delta//3600)}hr"

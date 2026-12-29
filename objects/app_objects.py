@@ -41,7 +41,7 @@ WEATHERCARD = WeatherCard("Outside", "purple", NOTIFICATIONMANAGER.add_notificat
 # STORAGE Manager #
 # =============== #
 
-STORAGEMANAGER = TempStorageManager()
+STORAGEMANAGER = TempStorageManager(add_notification=NOTIFICATIONMANAGER.add_notification)
 
 
 # ================ #

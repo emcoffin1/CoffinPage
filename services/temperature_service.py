@@ -1,6 +1,7 @@
 from imports import Path, SMBus, time, asyncio, run
 from config import LOGGER, i2c_available, WEATHER_INTERVAL, SENSOR_SETTINGS
-from objects.app_objects import SENSORS, WEATHERCARD, STORAGEMANAGER
+from objects.app_objects import SENSORS, WEATHERCARD, STORAGEMANAGER, NOTIFICATIONMANAGER
+from objects.alert_manager import Severity
 import config
 
 
@@ -139,6 +140,8 @@ async def weather_update():
             STORAGEMANAGER.add_daily_weather(WEATHERCARD.d_df.to_dict())
         except Exception:
             LOGGER.exception("Weather update failed")
+            NOTIFICATIONMANAGER.add_notification(severity=Severity.WARNING, message='Failed to update the weather')
+
         
         await asyncio.sleep(WEATHER_INTERVAL["value"])
 

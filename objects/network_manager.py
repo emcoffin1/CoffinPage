@@ -1,6 +1,7 @@
 from imports import os, time, ui, webcolors
 import http.client, json
 import pandas as pd
+from .alert_manager import Severity
 from config import (DECO_HOST, DECO_PASSWORD, DECO_USERNAME, 
                     DECO_REQUEST_TIMEOUT_SECONDS, LOGGER, TAILSCALE_API, 
                     PROJECT_ROOT, ASSET_ROOT, NETWORK_ICON_PX
@@ -141,6 +142,7 @@ class NetworkManager:
             except Exception as e:
                 self.success = False
                 LOGGER.error(f"Unable to load deco devices: {e}")
+                self.add_notifcation(severity=Severity.WARNING, message="Unable to load deco devices")
 
                 
             try:
@@ -173,11 +175,14 @@ class NetworkManager:
             except Exception as e:
                 self.success = False
                 LOGGER.error(f"Unable to load deco mesh nodes; {e}")
+                self.add_notifcation(severity=Severity.WARNING, message="Unable to load deco mesh nodes")
 
                 
         except Exception as e:
             self.success = False
             LOGGER.error(f"Failed to connect to deco: {e}")
+            self.add_notifcation(severity=Severity.ERROR, message="Failed to connect to deco")
+            
 
             
         return devices, nodes

@@ -1,9 +1,9 @@
 import re
 
 from imports import app, asyncio, ui, webcolors, run
-from config import LOGGER, NETWORK_RESFRESH_RATE_S
-from objects.app_objects import NETWORK_MANAGER, DEVICE_INFO
-from objects import DeviceCard
+from config import LOGGER, NETWORK_RESFRESH_RATE_S, pacific_time
+from objects.app_objects import NETWORK_MANAGER, DEVICE_INFO, NOTIFICATIONMANAGER
+from objects import DeviceCard, Severity
 from services import update_temperature
 from api.esp_api import create_esp_router
 
@@ -50,6 +50,7 @@ async def network_refresh_loop():
             device_cards.refresh()
             
         except Exception:
+            NOTIFICATIONMANAGER.add_notification(severity=Severity.ERROR, message="Network refresh failed")
             LOGGER.exception("Network refresh failed")
 
         mesh_nodes.refresh()

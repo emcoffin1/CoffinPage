@@ -1,5 +1,6 @@
 from imports import sqlite3, threading, datetime, timezone, timedelta, date, json, time, csv
 from config import DATA_ROOT, BATCH_SIZE, LOGGER
+from .alert_manager import Severity
 
 
 class TempStorageManager:
@@ -197,7 +198,7 @@ class TempStorageManager:
                 del self.queue[:len(readings)]
 
             except Exception:
-                raise
+                self.add_notification(severity=Severity.ERROR, message="Failed to flush the sensor readings")
 
     # ===========================================
     # DATA RETENTION
@@ -287,6 +288,7 @@ class TempStorageManager:
                 writer.writerows(cursor.fetchall())
 
         LOGGER.info(f"Saved temperature logs to {directory}")
+        self.add_notification(severity=Severity.INFO, message="Saved new sensor reading file")
 
 
     # ===========================================

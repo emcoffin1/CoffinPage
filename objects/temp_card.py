@@ -6,6 +6,7 @@ import openmeteo_requests
 from retry_requests import retry
 import requests_cache
 import pandas as pd
+from .alert_manager import Severity
 
 
 class TempCard:
@@ -103,6 +104,10 @@ class TempCard:
         # Override invalid timer (sensor reading indicates validity)
         self.invalid_timer_sec = 0
 
+        # Register that the sensor is back
+        if not self.is_valid:
+            self.add_notification(severity=Severity.INFO, message=f"{self.sensor_name} restored")
+
         # Set sensor to valid 
         self.is_valid = True
 
@@ -119,7 +124,7 @@ class TempCard:
         
     def enable_disable(self):
         """
-        Meant to toggle the plot item
+        Meant to toggle the plot item, WIP
         """
         self.disabled = not self.disabled
 
@@ -137,6 +142,10 @@ class TempCard:
         
         # Check if invalid
         if elapsed >= self.validit_timeout_sec:
+            # Notification logger, should run only once per failure
+            if self.is_valid:
+                self.add_notification(severity=Severity.WARNING, message=f"{self.sensor_name} invalid")
+
             self.is_valid = False
 
             # Increment, starting at invalid time
@@ -215,8 +224,12 @@ class WeatherCard:
         
     def pull_weather(self):
         responses = self.openmeteo.weather_api(self.url, params=self.params)
-
+        if not responses:
+            raise ValueError("Open-Meteo returned no forecast")
+        
         response = responses[0]
+        if any(part is None for part in (response.Current(), response.Hourly(), response.Daily())):
+            raise ValueError("Open-Meteo returned an incomplete forecast")
 
         # Current weather 
         current = response.Current()
@@ -354,19 +367,7 @@ class WeatherCard:
                             self.cur_feels = ui.label(text=f'Feels Like {self.c_df["apparent_temp"]:.0f}{self.degF}').classes(
                                 'weather-subtext text-slate-400'
                             )
-                        
-
-                    # # 2nd column, current temp and icon
-                    # with ui.column().style(f'min-width: {card_width(2/3,0)}').classes(
-                    #     'pt-1 gap-0 justify-start @container '
-                    #     f'flex-1 shrink-0 '
-                    #     ):
-                    #     # Current condition
-                    #     self.cur_cond = ui.label(text=self.c_df["weather_code"][0]).style('font-size: 30cqw;').classes(
-                    #         'text-zinc-400 text-lg '
-                    #     )
-                        
-                                            
+                                                                    
 
                 with ui.card().classes('weather-panel'):
                     # 2nd column, current extra conditions
