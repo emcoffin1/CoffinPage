@@ -1,5 +1,5 @@
 from imports import sqlite3, threading, datetime, timezone, timedelta, date, json, time, csv
-from config import DATA_ROOT, BATCH_SIZE, LOGGER
+from config import DATA_ROOT, BATCH_SIZE, LOGGER, local_time
 from .alert_manager import Severity
 
 
@@ -217,7 +217,7 @@ class TempStorageManager:
         """
 
         # First determine the current DATE in ISO 8601
-        current_date = datetime.now()
+        current_date = local_time()
 
         # Then determine the most recent monday (including if it's today)
         # This is done in case the server is down all day monday, when it comes
@@ -238,8 +238,8 @@ class TempStorageManager:
         if save_path.exists():
             return 
 
-        # Cutoff date is the CURRENT day at midnight, delete everything BEFORE that
-        cutoff = current_monday.isoformat()
+        # Archive at local Monday midnight, then compare against UTC timestamps in SQLite.
+        cutoff = current_monday.astimezone(timezone.utc).isoformat()
                 
 
         # Otherwise execute the save sequence

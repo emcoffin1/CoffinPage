@@ -1,6 +1,6 @@
 from imports import ui, time, webcolors
 from config import (
-    LOGGER, LAT, LON, WEATHER_CODES, weather_html, meteocon_image, CARD_WIDTH
+    LOGGER, LAT, LON, TIME_ZONE, WEATHER_CODES, weather_html, meteocon_image, CARD_WIDTH
     )
 import openmeteo_requests
 from retry_requests import retry
@@ -216,14 +216,14 @@ class WeatherCard:
             "wind_speed_unit": "kn",
             "temperature_unit": "fahrenheit",
             "precipitation_unit": "inch",
-            "timezone": "auto",
             "forecast_days": 7,
             "forecast_hours": 24
         }
 
         
     def pull_weather(self):
-        responses = self.openmeteo.weather_api(self.url, params=self.params)
+        local_tz = TIME_ZONE["value"]
+        responses = self.openmeteo.weather_api(self.url, params={**self.params, "timezone": local_tz})
         if not responses:
             raise ValueError("Open-Meteo returned no forecast")
         
@@ -233,7 +233,6 @@ class WeatherCard:
 
         # Current weather 
         current = response.Current()
-        local_tz = response.Timezone().decode("utf-8")
         self.c_df["time"] = pd.to_datetime(
             current.Time(),
             unit="s",
@@ -272,15 +271,15 @@ class WeatherCard:
 
         # Daily
         daily = response.Daily()
+        daily_max = daily.Variables(0).ValuesAsNumpy()
         self.d_df["time"] = pd.date_range(
-                start = pd.to_datetime(daily.Time(), unit="s", utc=True).tz_convert(local_tz),
-                end = pd.to_datetime(daily.TimeEnd(), unit="s", utc=True).tz_convert(local_tz),
-                freq = pd.Timedelta(seconds=daily.Interval()),
-                inclusive="left"
-            )
+            start=pd.to_datetime(daily.Time(), unit="s", utc=True).tz_convert(local_tz).normalize(),
+            periods=len(daily_max),
+            freq="D",
+        )
     
 
-        self.d_df["temperature_max"] = daily.Variables(0).ValuesAsNumpy()
+        self.d_df["temperature_max"] = daily_max
         self.d_df["temperature_min"] = daily.Variables(1).ValuesAsNumpy()
 
         self.d_df["weather_code"] = [

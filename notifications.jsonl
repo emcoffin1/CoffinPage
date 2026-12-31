@@ -1,3 +1,30 @@
 {"id": "ef303b43-be6d-4455-b733-3dc17a91b4fa", "time": "2026-12-29T08:24:44.485118-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
 {"id": "d59025a3-500d-4e7c-8373-f9e3025254c9", "time": "2026-12-29T08:24:44.485706-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
 {"id": "3180d466-57e7-4a85-9717-17603e2bcafd", "time": "2026-12-29T08:24:44.485830-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "b8aae383-7a47-4e88-93d9-c6f1baf22306", "time": "2026-12-29T08:43:58.139492-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "3e991706-1a4b-4932-adda-8ae26e7edbcb", "time": "2026-12-29T08:43:58.140048-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "7bd08ff1-1410-4858-8c3f-df7fbf03bbb5", "time": "2026-12-29T08:43:58.140157-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "65b725ee-83e8-4aea-9376-bb9cbfd8d890", "time": "2026-12-29T22:05:34.957701-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "2eec5eef-7969-4dc1-a3c6-50ec8705cfef", "time": "2026-12-29T22:05:34.958395-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "17ecfbc7-bac0-4dae-8214-f522c63fd0c0", "time": "2026-12-29T22:05:34.958528-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "a4348a61-cbf2-42f1-95b7-6adad12351db", "time": "2026-12-30T15:57:43.585640-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "e6b86fca-3de6-489c-9bb4-0b723e1ff422", "time": "2026-12-30T15:57:43.586095-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "5c8b5433-2931-429a-bc80-184ea2c591ce", "time": "2026-12-30T15:57:43.586189-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "58aba61e-b165-43b0-a980-8866fe1947e5", "time": "2026-12-30T19:58:56.308465-08:00", "severity": 40, "message": "Failed To Connect To Deco", "acknowledged": true}
+{"id": "59d883c3-dc7f-4f19-8222-d45a31b6d1ed", "time": "2026-12-30T19:58:56.316749-08:00", "severity": 40, "message": "Network Refresh Failed", "acknowledged": true}
+{"id": "a384fb60-fa83-4e32-b074-e448fb54fad9", "time": "2026-12-30T20:00:06.087373-08:00", "severity": 30, "message": "Unable To Load Deco Devices", "acknowledged": true}
+{"id": "27f55397-e9c8-4f28-b3ef-c059d6cc91ab", "time": "2026-12-30T20:00:06.089317-08:00", "severity": 30, "message": "Unable To Load Deco Mesh Nodes", "acknowledged": true}
+{"id": "8c28d770-104b-45eb-a641-5a5ac4039cb2", "time": "2026-12-30T20:00:06.097626-08:00", "severity": 40, "message": "Network Refresh Failed", "acknowledged": true}
+{"id": "63b0738c-7244-416b-8fea-b163a14ad07a", "time": "2026-12-30T20:02:27.318054-08:00", "severity": 40, "message": "Failed To Connect To Deco", "acknowledged": true}
+{"id": "45dbae4a-6b81-4adf-bab2-26cd67a44f51", "time": "2026-12-30T20:02:27.326809-08:00", "severity": 40, "message": "Network Refresh Failed", "acknowledged": true}
+{"id": "4d56da63-de84-402d-bf30-1458a7e0b1bd", "time": "2026-12-30T20:03:36.009694-08:00", "severity": 30, "message": "Unable To Load Deco Devices", "acknowledged": true}
+{"id": "88cbfbde-5cce-4283-8a0d-e07af19a2ac6", "time": "2026-12-30T20:03:36.011331-08:00", "severity": 30, "message": "Unable To Load Deco Mesh Nodes", "acknowledged": true}
+{"id": "37173750-21bf-478e-ad11-1ef901b469c1", "time": "2026-12-30T20:03:36.019345-08:00", "severity": 40, "message": "Network Refresh Failed", "acknowledged": true}
+{"id": "c1497c10-bd80-4258-9934-83ca140b77d8", "time": "2026-12-30T20:05:58.320322-08:00", "severity": 40, "message": "Failed To Connect To Deco", "acknowledged": true}
+{"id": "6e046e24-7123-4ba6-97ca-825eb8e59f70", "time": "2026-12-30T20:05:58.328563-08:00", "severity": 40, "message": "Network Refresh Failed", "acknowledged": true}
+{"id": "8c1ec55d-cfbb-4c4a-984e-74c594be1dff", "time": "2026-12-30T21:32:13.804056-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "aef866cf-9789-499a-b36f-d42f9304dfa8", "time": "2026-12-30T21:32:13.804508-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "d463cdaa-a3a7-46f6-86fe-0a8ad015a9f9", "time": "2026-12-30T21:32:13.804598-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "75fcecf8-518b-4507-b8c8-c008ec20804c", "time": "2026-12-30T21:38:16.860471-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "49f5a968-4ad7-4daf-83b9-e1de6d795bca", "time": "2026-12-30T21:38:16.860912-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "3c785cb5-6311-4b84-8ca3-32fc32f0d65d", "time": "2026-12-30T21:38:16.861009-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}

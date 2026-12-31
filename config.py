@@ -12,6 +12,8 @@ NOTICE_PATH = PROJECT_ROOT / "notifications.jsonl"
 with open(SETTINGS_PATH, "r") as file:
     SETTINGS = json.load(file)
 
+TIME_ZONE = SETTINGS.get("TIME_ZONE", {"value": "America/Los_Angeles"})
+
 # == Storage
 RETENTION_SECONDS = 300
 FLUSH_INTERVALS = SETTINGS['FLUSH_INTERVALS']
@@ -117,5 +119,5 @@ def git_command(*args):
         text=True
     )
 
-def pacific_time():
-    return datetime.now(ZoneInfo("America/Los_Angeles"))
+def local_time():
+    return datetime.now(ZoneInfo(TIME_ZONE["value"]))

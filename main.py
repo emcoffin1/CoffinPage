@@ -44,6 +44,20 @@ ui.add_head_html("""
         font-weight: 700;
     }
 
+    .ha-device-editor-input,
+    .ha-device-editor-input .q-field__inner,
+    .ha-device-editor-input .q-field__control,
+    .ha-device-editor-input .q-field__control-container,
+    .ha-device-editor-input textarea.q-field__native {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .ha-device-editor-input textarea.q-field__native {
+        resize: none;
+        font-family: monospace;
+    }
+
     .notification-scroll {
         scrollbar-width: thin;
         scrollbar-color: #3b9e92 #0f172a;
@@ -139,8 +153,6 @@ ui.add_head_html("""
 # API Initializaiton #
 # ================== #
 
-# app.include_router(create_esp_router(update_temperature))
-
 async def storage_flush_loop():
     while True:
         await run.io_bound(STORAGEMANAGER.flush)
@@ -150,10 +162,6 @@ def header():
     with ui.header().classes('items-center gap-3 bg-teal-950 text-white backdrop-blur-lg'):
         ui.icon('dns').classes('text-xl text-teal-300')
         ui.label("Coffin Web Server").classes('text-xl font-bold')
-
-        # with ui.row():
-        #     ui.link('Homepage', '/')
-        #     ui.link('Backup data', '/about')
 
 def navigation(active_page):
     pages = [

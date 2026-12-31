@@ -1,7 +1,7 @@
 import re
 
 from imports import app, asyncio, ui, webcolors, run
-from config import LOGGER, NETWORK_RESFRESH_RATE_S, pacific_time
+from config import LOGGER, NETWORK_RESFRESH_RATE_S, local_time
 from objects.app_objects import NETWORK_MANAGER, DEVICE_INFO, NOTIFICATIONMANAGER
 from objects import DeviceCard, Severity
 from services import update_temperature

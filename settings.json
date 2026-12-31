@@ -112,5 +112,53 @@
         "value": 2.0,
         "desc": "",
         "opt": []
+    },
+    "TIME_ZONE": {
+        "value": "America/Los_Angeles",
+        "desc": "Current timezone for timing related objects",
+        "opt": [
+            "America/New_York",
+            "America/Chicago",
+            "America/Denver",
+            "America/Phoenix",
+            "America/Los_Angeles",
+            "America/Anchorage",
+            "America/Adak",
+            "Pacific/Honolulu",
+            "America/Puerto_Rico",
+            "Pacific/Guam",
+            "Pacific/Pago_Pago"
+        ]
+    },
+    "HOME_ASSISTANT_DEVICES": {
+        "type": "list",
+        "desc": "A list of all HA devices",
+        "devices": [
+            {
+                "id": "living_room_plug",
+                "type": "HA_item",
+                "device": "switch.living_room_plug",
+                "display_name": "Christmas Tree",
+                "enabled": false,
+                "visible": true,
+                "configuration": "switch",
+                "appearance": {
+                    "icon": "park",
+                    "color_enabled": "amber",
+                    "color-disabled": "slate"
+                },
+                "enabled_during": [
+                    [
+                        "16:30",
+                        "21:00"
+                    ],
+                    [
+                        "04:00",
+                        "07:30"
+                    ]
+                ],
+                "hard_disable": "2400"
+            }
+        ]
     }
 }

@@ -1,5 +1,5 @@
 from imports import ui, IntEnum, uuid4, json, datetime
-from config import NOTICE_PATH, pacific_time
+from config import NOTICE_PATH, local_time
 
 class Severity(IntEnum):
     SUCCESS = 15
@@ -18,7 +18,7 @@ class AlertManager:
     Notification item:
     {
     "id": uuid4(?)
-    "time": Pacific ISO 8601 timestamp with UTC offset
+    "time": Local ISO 8601 timestamp with UTC offset
     "severity": str (error, alert, etc)
     "message": str
     "acknowledged": bool
@@ -93,8 +93,10 @@ class AlertManager:
                     ui.icon('notifications').classes('text-xl')
                     ui.label('Notifications').classes('text-base font-semibold')
                 if unread_count:
-                    ui.label(f'{unread_count} unread').classes(
-                        'rounded-full bg-teal-500/15 px-2.5 py-1 text-xs font-medium text-teal-200'
+                    ui.button(f'{unread_count} unread', color=None, on_click=self._acknowledge_all).props('flat dense no-caps').classes(
+                        'rounded-full bg-teal-500/15 font-medium text-teal-200'
+                    ).style(
+                        'min-height: 0; padding: 0.25rem 0.625rem; font-size: 0.75rem; line-height: 1rem;'
                     )
 
             # Notifcation column drawer
@@ -149,7 +151,7 @@ class AlertManager:
         """
         new_notice = {
                         "id": str(uuid4()),
-                        "time": pacific_time().isoformat(),
+                        "time": local_time().isoformat(),
                         "severity": severity,
                         "message": message.title(),
                         "acknowledged": False
@@ -158,6 +160,14 @@ class AlertManager:
         self.active_notifications.append(new_notice)
         with open(NOTICE_PATH, "a", encoding="utf-8") as file:
             file.write(json.dumps(new_notice) + "\n")
+
+
+    def _acknowledge_all(self):
+        """
+        Acknowledges all active notifications
+        """
+        for i in self.active_notifications:
+            self.acknowledge_notification(i["id"])
 
 
     def acknowledge_notification(self, notification_id):
@@ -239,8 +249,8 @@ class AlertManager:
         if created_at.tzinfo is None:
             return "Age unavailable"
 
-        # Compare absolute instants so the age stays correct across PST/PDT changes.
-        delta = max(0, pacific_time().timestamp() - created_at.timestamp())
+        # Compare absolute instants so timezone changes do not affect elapsed time.
+        delta = max(0, local_time().timestamp() - created_at.timestamp())
 
         if delta < 60:
             return f"{int(delta)}s"

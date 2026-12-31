@@ -1,5 +1,45 @@
-from imports import json, ui, run, partial
+import re
+from enum import StrEnum
+from tempfile import TemporaryDirectory
+
+from imports import json, ui, run, partial, Path
 from config import SETTINGS_PATH, git_command, LOGGER
+from .alert_manager import Severity
+
+
+class DeviceType(StrEnum):
+    SWITCH = "switch"
+
+    def template(self, name: str) -> dict:
+        """Combine the shared device fields with the options for this type."""
+        display_name = name.strip()
+        device_id = re.sub(r"[^a-z0-9]+", "_", display_name.lower()).strip("_")
+        if not device_id:
+            raise ValueError("Enter a device name with at least one letter or number.")
+
+        return {
+            "id": device_id,
+            "type": "HA_item",
+            "device": f"{self.value}.{device_id}",
+            "display_name": display_name,
+            "enabled": False,
+            "visible": True,
+            "configuration": self.value,
+            "appearance": {
+                "icon": "power",
+                "color_enabled": "amber",
+                "color-disabled": "slate",
+            },
+            **self._type_fields(),
+        }
+
+    def _type_fields(self) -> dict:
+        match self:
+            case DeviceType.SWITCH:
+                return {"enabled_during": [], "hard_disable": "2400"}
+            case _:
+                raise NotImplementedError(f"No device template for {self.value}")
+
 
 class SettingsManager:
     """
@@ -21,6 +61,10 @@ class SettingsManager:
     def setting_card(self):
         fields = {}
         for key, setting in self.settings.items():
+            if setting.get("type") == "list":
+                self.item_list_display(setting["devices"], description=setting["desc"])
+                continue
+
             options = setting['opt']
             
             
@@ -110,9 +154,204 @@ class SettingsManager:
                 )
             update_result_section = ui.column().classes("w-full min-w-0 gap-0")
 
+
+    @ui.refreshable_method
+    def item_list_display(self, device_list, *, description=""):
+        """Show Home Assistant devices in a two-column grid."""
+        with ui.expansion("HA Devices", value=True).props(
+            'dark dense expand-icon-toggle header-class="px-0"'
+        ).classes("w-full border-t border-slate-800") as section:
+            with section.add_slot("header"):
+                with ui.item_section():
+                    ui.label("HA Devices").classes("text-base font-medium text-slate-100")
+                    if description:
+                        ui.label(description).classes("text-sm text-slate-400")
+                with ui.item_section().props("side"):
+                    ui.button(icon="add", on_click=self._new_ha_item_prompt).props(
+                        'flat round dense color=teal-4 aria-label="Add device"'
+                    ).tooltip("Add device")
+
+            with ui.element("div").classes(
+                "mb-3 grid w-full grid-cols-2 gap-2 rounded-2xl border "
+                "border-slate-700 bg-slate-900/40 p-2"
+            ):
+                if not device_list:
+                    ui.label("No devices configured").classes("col-span-2 px-2 py-1 text-sm text-slate-400")
+
+                for device in device_list:
+                    name = device["id"].replace("_", " ").title()
+                    with ui.row().classes(
+                        "w-full min-w-0 flex-nowrap items-center gap-1 rounded-xl "
+                        "border border-slate-700/70 bg-slate-800/50 py-1 pl-2 pr-1 sm:pl-3"
+                    ):
+                        ui.label(name).classes("min-w-0 flex-1 truncate text-sm text-slate-100")
+                        ui.button(
+                            icon="edit",
+                            on_click=lambda device=device: self.open_device_edit(device, original_id=device["id"]),
+                        ).props(
+                            'flat round dense size=sm color=teal-4 aria-label="Edit device"'
+                        ).classes("shrink-0").tooltip("Edit device")
+                        ui.button(icon="close", on_click=lambda device_id=device['id']: self._delete_ha_device(device_id)).props(
+                            'flat round dense size=sm color=grey-5 aria-label="Remove device"'
+                        ).classes("shrink-0").tooltip("Remove device")
+
+
+    def _delete_ha_device(self, device_id):
+        """
+        Uses the device ID to delete the device
+        """
+        # Access the items we need
+        ha_settings = self.settings["HOME_ASSISTANT_DEVICES"]
+        devices = ha_settings["devices"]
+
+        # Isolate the items we want to keep
+        keep = [device for device in devices if device['id'] != device_id]
+
+        # Ensure the size isn't the same, we're supposed to be deleting things
+        if len(keep) >= len(devices):
+            LOGGER.error(f"Failed to delete device: {device_id}. Device ID isn't found")
+            self.add_notification(severity=Severity.ERROR, message="Cannot delete HA device, ID not found")
+            raise ValueError("Device not found")
+
+        # Now generate the new settings item
+        updated_settings = {
+            **self.settings,
+            "HOME_ASSISTANT_DEVICES": {**ha_settings, "devices": keep}
+        } 
+
+        # Replace the file only after the full JSON has been written successfully.
+        with TemporaryDirectory(dir=SETTINGS_PATH.parent) as directory:
+            temporary_path = Path(directory) / SETTINGS_PATH.name
+            with temporary_path.open("w", encoding="utf-8") as file:
+                json.dump(updated_settings, file, indent=4, allow_nan=False)
+            temporary_path.replace(SETTINGS_PATH)
+
+        # Now update the devices list
+        devices[:] = keep
+        self.item_list_display.refresh()
+
+    def _new_ha_item_prompt(self):
+        field_props = "outlined dense dark bg-color=grey-9 color=teal-4 hide-bottom-space"
+        with ui.dialog() as editor, ui.card().classes(
+            "gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white"
+        ).style("width: min(28rem, 90vw);"):
+            ui.label("New HA Item").classes("text-lg font-bold text-slate-100")
+
+            name = ui.input(label="Name").props(field_props).classes("w-full")
+            dev_type = ui.select(
+                options=[device_type.value for device_type in DeviceType],
+                value=DeviceType.SWITCH.value,
+                label="Type",
+            ).props(field_props).classes("w-full")
+
+            def create_draft():
+                try:
+                    device = DeviceType(dev_type.value).template(name.value or "")
+                except ValueError as error:
+                    ui.notify(str(error), type="warning")
+                    return
+
+                editor.close()
+                self.open_device_edit(device)
+
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Cancel", on_click=editor.close).props("flat no-caps")
+                ui.button("Create draft", on_click=create_draft).props("unelevated no-caps color=teal-8")
+
+        editor.open()
+
+
+
+    def open_device_edit(self, device, *, original_id=None):
+        """
+        Opens a dialog box to edit the device json item
+        """
+
+        with ui.dialog() as editor, ui.card().classes(
+            "rounded-2xl bg-slate-900 text-white"
+        ).style(
+            "display: grid; grid-template-rows: auto minmax(0, 1fr) auto; "
+            "width: min(36rem, 90vw); height: min(38rem, 85dvh); "
+            "resize: both; overflow: auto; "
+            "min-width: min(20rem, 90vw); max-width: 90vw; "
+            "min-height: min(24rem, 85dvh); max-height: 85dvh;"
+        ):
+            ui.label("Edit HA Device").classes("text-lg text-white font-bold")
+
+            device_text = ui.textarea(
+                label="Device configuration",
+                value=json.dumps(device, indent=4),
+            ).props("outlined dark hide-bottom-space").classes("ha-device-editor-input w-full")
+
+            def save_device():
+                try:
+                    # Read the current editor text so changes to the draft are saved too.
+                    updated_device = json.loads(device_text.value)
+                    self._save_ha_device(updated_device, original_id=original_id)
+                except json.JSONDecodeError:
+                    ui.notify("Device configuration must be valid JSON.", type="warning")
+                    return
+                except ValueError as error:
+                    ui.notify(str(error), type="warning")
+                    return
+                except OSError:
+                    LOGGER.exception("Could not save HA device")
+                    ui.notify("Could not save HA device.", type="negative")
+                    return
+
+                # Only close the editor and refresh the list once the save succeeds.
+                editor.close()
+                self.item_list_display.refresh()
+                ui.notify("Device saved", type="positive")
+
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Cancel", on_click=editor.close).props("flat no-caps")
+                ui.button("Save", on_click=save_device).props("unelevated no-caps color=teal-8")
+
+        editor.open()
+
+
     # ===========================================
     # SETTINGS.json MANAGEMENT
     # ===========================================
+
+    def _save_ha_device(self, updated_device, *, original_id=None):
+        """Append a new device or replace an existing device by its original ID."""
+        # Validate the editable JSON before changing the saved settings.
+        if not isinstance(updated_device, dict):
+            raise ValueError("Device configuration must be a JSON object.")
+        device_id = updated_device.get("id")
+        if not isinstance(device_id, str) or not device_id.strip():
+            raise ValueError("Device configuration must include a nonempty ID.")
+
+        ha_settings = self.settings["HOME_ASSISTANT_DEVICES"]
+        devices = ha_settings["devices"]
+        index = None
+        if original_id is not None:
+            # Use the original ID so an edit can rename the device in place.
+            index = next((i for i, device in enumerate(devices) if device["id"] == original_id), None)
+            if index is None:
+                raise ValueError("The original device is no longer in the list.")
+        if any(device["id"] == device_id for i, device in enumerate(devices) if i != index):
+            raise ValueError("Another device already uses that ID.")
+
+        # Build a copy so a failed write leaves the live settings intact.
+        updated_devices = devices.copy()
+        if index is None:
+            updated_devices.append(updated_device)
+        else:
+            updated_devices[index] = updated_device
+        updated_settings = {**self.settings, "HOME_ASSISTANT_DEVICES": {**ha_settings, "devices": updated_devices}}
+
+        # Replace the file only after the full JSON has been written successfully.
+        with TemporaryDirectory(dir=SETTINGS_PATH.parent) as directory:
+            temporary_path = Path(directory) / SETTINGS_PATH.name
+            with temporary_path.open("w", encoding="utf-8") as file:
+                json.dump(updated_settings, file, indent=4, allow_nan=False)
+            temporary_path.replace(SETTINGS_PATH)
+
+        # Keep the same list object so the settings grid can refresh from it.
+        devices[:] = updated_devices
 
     def _save_form(self, fields):
         """
@@ -136,8 +375,8 @@ class SettingsManager:
             return
 
         # Keep existing dictionaries 
-        for key, setting in updated.items():
-            self.settings[key]["value"] = setting["value"]
+        for key in fields:
+            self.settings[key]["value"] = updated[key]["value"]
 
         LOGGER.info("Settings saved")
         ui.notify(message="Settings saved!", type="positive")
@@ -355,3 +594,5 @@ class SettingsManager:
                 ui.notify("Already up to date")
 
             await refresh()
+
+    
