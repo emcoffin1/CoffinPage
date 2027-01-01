@@ -3,8 +3,9 @@ from enum import StrEnum
 from tempfile import TemporaryDirectory
 
 from imports import json, ui, run, partial, Path
-from config import SETTINGS_PATH, git_command, LOGGER
+from config import SETTINGS_PATH, git_command, LOGGER, terminal_command, TERMINAL_CMD_ENABLE
 from .alert_manager import Severity
+from .ha_manager import HomeAssistantCard
 
 
 class DeviceType(StrEnum):
@@ -27,8 +28,11 @@ class DeviceType(StrEnum):
             "configuration": self.value,
             "appearance": {
                 "icon": "power",
+                "row": 1,
+                "column": 1,
                 "color_enabled": "amber",
                 "color-disabled": "slate",
+                "background_color": "#171717",
             },
             **self._type_fields(),
         }
@@ -48,8 +52,9 @@ class SettingsManager:
      - Display and edit settings.json
      - Perform various git operations
     """
-    def __init__(self, settings, add_notification):
+    def __init__(self, settings, add_notification, *, ha_deck):
         self.settings = settings
+        self.ha_deck = ha_deck
 
         # Notification manager 
         self.add_notification = add_notification
@@ -100,8 +105,13 @@ class SettingsManager:
         """
         Card to contain all controls over the check for update functionality
         """
+        check_label = "Check for updates"
+        checking_label = "Checking for updates…"
+
         async def update_check():
             button.disable()
+            button.set_text(checking_label)
+            button.props('loading aria-busy="true"')
             try:
                 system_result, settings_result = await run.io_bound(
                     self._get_update_status
@@ -142,24 +152,48 @@ class SettingsManager:
                                     ).classes("rounded-lg px-3")
 
             finally:
+                button.props(remove="loading aria-busy")
+                button.set_text(check_label)
                 button.enable()
 
             
         with ui.column().classes("w-full gap-0"):
             with ui.row().classes("w-full justify-end gap-2"):
                 button = ui.button(
-                    "Check for updates", icon="refresh", on_click=update_check
+                    check_label, icon="refresh", on_click=update_check
                 ).props("unelevated no-caps color=teal-8").classes(
                     "w-full sm:w-auto rounded-xl px-4"
                 )
+                with button.add_slot("loading"):
+                    ui.spinner(size="1em").classes("mr-2")
+                    ui.label(checking_label)
             update_result_section = ui.column().classes("w-full min-w-0 gap-0")
+
+
+    def power_card(self):
+        with ui.expansion("Server power", icon="power_settings_new", value=False).classes(
+            "w-full min-w-0 overflow-hidden rounded-[40px] "
+            "border-2 border-teal-500/40 bg-slate-900 text-white shadow-lg"
+        ).props("dark header-class=section-banner :model-value=null"):
+            with ui.element("div").classes("grid w-full grid-cols-1 gap-3 p-4 sm:grid-cols-2"):
+                for label, icon, color, description, handler in (
+                    ("Restart", "restart_alt", "amber-4", "Briefly takes the dashboard offline.", self.restart_server),
+                    ("Shut down", "power_settings_new", "red-4", "Stays offline until powered on.", self.shutdown_server),
+                ):
+                    with ui.column().classes(
+                        "w-full gap-2 rounded-2xl border border-slate-700 bg-slate-800/50 p-3"
+                    ):
+                        ui.label(description).classes("text-sm text-slate-300")
+                        ui.button(label, icon=icon, on_click=handler).props(
+                            f"outline no-caps color={color}"
+                        ).classes("w-full rounded-xl")
 
 
     @ui.refreshable_method
     def item_list_display(self, device_list, *, description=""):
         """Show Home Assistant devices in a two-column grid."""
         with ui.expansion("HA Devices", value=True).props(
-            'dark dense expand-icon-toggle header-class="px-0"'
+            'dark dense default-opened expand-icon-toggle header-class="px-0" :model-value=null'
         ).classes("w-full border-t border-slate-800") as section:
             with section.add_slot("header"):
                 with ui.item_section():
@@ -228,6 +262,7 @@ class SettingsManager:
 
         # Now update the devices list
         devices[:] = keep
+        self.ha_deck[:] = [card for card in self.ha_deck if card.id != device_id]
         self.item_list_display.refresh()
 
     def _new_ha_item_prompt(self):
@@ -335,6 +370,12 @@ class SettingsManager:
         if any(device["id"] == device_id for i, device in enumerate(devices) if i != index):
             raise ValueError("Another device already uses that ID.")
 
+        # Build the card before saving so a missing field cannot leave the deck out of sync.
+        try:
+            card = HomeAssistantCard(updated_device, self.add_notification)
+        except KeyError as error:
+            raise ValueError(f"Device configuration must include {error.args[0]}.") from error
+
         # Build a copy so a failed write leaves the live settings intact.
         updated_devices = devices.copy()
         if index is None:
@@ -352,6 +393,10 @@ class SettingsManager:
 
         # Keep the same list object so the settings grid can refresh from it.
         devices[:] = updated_devices
+        if index is None:
+            self.ha_deck.append(card)
+        else:
+            self.ha_deck[index] = card
 
     def _save_form(self, fields):
         """
@@ -595,4 +640,45 @@ class SettingsManager:
 
             await refresh()
 
-    
+    async def restart_server(self):
+        with ui.dialog().props("persistent") as dialog, ui.card():
+            ui.label("Restart Server?").classes("text-xl font-bold")
+            ui.label("The dashboard will be briefly unavailable while it restarts.")
+
+            with ui.row().classes('w-full justify-end'):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False))
+                ui.button("Confirm", on_click=lambda: dialog.submit(True))
+
+        if not await dialog:
+            return
+
+        if not TERMINAL_CMD_ENABLE:
+            ui.notify(f"Mock mode: commanded restart")
+            return
+        # Run the restart command if user confirms
+        await run.io_bound(
+            terminal_command, "sudo", "-n", "--", "/usr/bin/systemctl", "reboot"
+        )
+
+    async def shutdown_server(self):
+        with ui.dialog().props("persistent") as dialog, ui.card():
+            ui.label("Shutdown Server?").classes("text-xl font-bold")
+            ui.label("The server will require a re-plug.")
+
+            with ui.row().classes('w-full justify-end'):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False))
+                ui.button("Confirm", on_click=lambda: dialog.submit(True))
+
+        if not await dialog:
+            return
+
+
+
+        if not TERMINAL_CMD_ENABLE:
+            ui.notify(f"Mock mode: commanded shutdown")
+            return 
+        # Run the restart command if user confirms
+        await run.io_bound(
+            terminal_command, "sudo", "-n", "--", "/usr/bin/systemctl", "poweroff"
+        )
+

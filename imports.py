@@ -7,6 +7,7 @@ import asyncio
 import sqlite3
 import threading
 import subprocess
+import httpx
 from uuid import uuid4
 from enum import IntEnum
 from smbus2 import SMBus

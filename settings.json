@@ -1,4 +1,42 @@
 {
+    "TIME_ZONE": {
+        "value": "America/Los_Angeles",
+        "desc": "Current timezone for timing related objects",
+        "opt": [
+            "America/New_York",
+            "America/Chicago",
+            "America/Denver",
+            "America/Phoenix",
+            "America/Los_Angeles",
+            "America/Anchorage",
+            "America/Adak",
+            "Pacific/Honolulu",
+            "America/Puerto_Rico",
+            "Pacific/Guam",
+            "Pacific/Pago_Pago"
+        ]
+    },
+    "LOG_LEVEL": {
+        "value": "WARNING",
+        "desc": "Level at which the logger registers",
+        "opt": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL"
+        ]
+    },
+    "LAT": {
+        "value": 33.7720071,
+        "desc": "Current latitude, used for weather",
+        "opt": []
+    },
+    "LON": {
+        "value": -118.1196818,
+        "desc": "Current longitude, used for weather",
+        "opt": []
+    },
     "FLUSH_INTERVALS": {
         "value": 30,
         "desc": "Frequency in seconds in which the sensor storage is flushed, and saved to a permenant csv",
@@ -17,17 +55,6 @@
             100,
             125,
             150
-        ]
-    },
-    "LOG_LEVEL": {
-        "value": "WARNING",
-        "desc": "Level at which the logger registers",
-        "opt": [
-            "DEBUG",
-            "INFO",
-            "WARNING",
-            "ERROR",
-            "CRITICAL"
         ]
     },
     "CARD_COLUMNS": {
@@ -81,16 +108,6 @@
             270
         ]
     },
-    "LAT": {
-        "value": 33.7720071,
-        "desc": "Current latitude, used for weather",
-        "opt": []
-    },
-    "LON": {
-        "value": -118.1196818,
-        "desc": "Current longitude, used for weather",
-        "opt": []
-    },
     "WEATHER_UPDATE_INTERVAL_SEC": {
         "value": 900,
         "desc": "Frequency in second at which the weather is updated",
@@ -113,23 +130,6 @@
         "desc": "",
         "opt": []
     },
-    "TIME_ZONE": {
-        "value": "America/Los_Angeles",
-        "desc": "Current timezone for timing related objects",
-        "opt": [
-            "America/New_York",
-            "America/Chicago",
-            "America/Denver",
-            "America/Phoenix",
-            "America/Los_Angeles",
-            "America/Anchorage",
-            "America/Adak",
-            "Pacific/Honolulu",
-            "America/Puerto_Rico",
-            "Pacific/Guam",
-            "Pacific/Pago_Pago"
-        ]
-    },
     "HOME_ASSISTANT_DEVICES": {
         "type": "list",
         "desc": "A list of all HA devices",
@@ -144,13 +144,16 @@
                 "configuration": "switch",
                 "appearance": {
                     "icon": "park",
+                    "row": 1,
+                    "column": 1,
                     "color_enabled": "amber",
-                    "color-disabled": "slate"
+                    "color-disabled": "slate",
+                    "background_color": "#202e25"
                 },
                 "enabled_during": [
                     [
                         "16:30",
-                        "21:00"
+                        "23:00"
                     ],
                     [
                         "04:00",

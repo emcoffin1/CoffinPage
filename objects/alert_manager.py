@@ -43,9 +43,9 @@ class AlertManager:
         """
         Opens the notification menu item
         """
-        # Actual popup menu
-        with ui.menu().props('dark anchor="top middle" self="bottom middle"').classes(
-            'overflow-hidden rounded-2xl border border-teal-500/30 bg-slate-900 text-white shadow-xl'
+        # Let Quasar open the popup without waiting for the server to echo its state.
+        with ui.menu().props('dark anchor="top middle" self="bottom middle" :model-value=null').classes(
+            'dashboard-notification-menu overflow-hidden rounded-2xl border border-teal-500/30 bg-slate-900 text-white shadow-xl'
         ) as menu:
             menu.props['offset'] = [0, 8]
 

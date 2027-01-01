@@ -1,4 +1,4 @@
-from imports import os, logging, Path, subprocess, json, datetime, ZoneInfo
+from imports import os, logging, Path, subprocess, json, datetime, ZoneInfo, httpx
 from dotenv import load_dotenv
 
 
@@ -22,6 +22,8 @@ BATCH_SIZE = SETTINGS['BATCH_SIZE']
 # == Logging
 
 load_dotenv()
+
+TERMINAL_CMD_ENABLE = os.environ.get("ENABLE_TERMINAL_CMDS").strip().lower() == "true"
 
 LOG_LEVEL = SETTINGS['LOG_LEVEL']
 logging.basicConfig(
@@ -52,6 +54,43 @@ NETWORK_ICON_PX = 20
 LAT = SETTINGS["LAT"]
 LON = SETTINGS["LON"]
 WEATHER_INTERVAL = SETTINGS["WEATHER_UPDATE_INTERVAL_SEC"]
+
+
+# ===========================================
+# HOME ASSISTANT
+# ===========================================
+
+HA_TOKEN = os.environ.get("HA_TOKEN")
+HA_URL = os.environ.get("HA_URL")
+HA_CLIENT = httpx.AsyncClient(
+            base_url=HA_URL,
+            headers={
+                "Authorization": f"Bearer {HA_TOKEN}",
+                "Content-Type": "application/json"
+            },
+            timeout=5.0
+        )
+HA_DEVICES = SETTINGS["HOME_ASSISTANT_DEVICES"]["devices"]
+
+
+# ===========================================
+# PIHOLE
+# ===========================================
+
+PIHOLE_CLIENT = httpx.AsyncClient(
+    base_url="http://pi.hole/api",
+    timeout=5.0
+)
+PIHOLE_PSWD = os.environ.get("PIHOLE_PSWD")
+
+# ===========================================
+# FILEX
+# ===========================================
+
+FILEX_URL = os.environ.get("FILEX_URL")
+FILEX_TOKEN = os.environ.get("FILEX_TOKEN")
+
+
 
 WEATHER_CODES = {
     0:  ["Clear sky", "clear-day", "clear-night", "wi-day-sunny", "wi-night-clear"],
@@ -117,6 +156,12 @@ def git_command(*args):
         cwd=PROJECT_ROOT,
         capture_output=True,
         text=True
+    )
+
+def terminal_command(*args):
+    return subprocess.run(
+        args,
+        cwd=PROJECT_ROOT
     )
 
 def local_time():

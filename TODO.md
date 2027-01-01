@@ -32,8 +32,7 @@
         - Each card has an edit and a delete button
         - The edit button opens a dialog box that allows for the changing of individual code for how the device works
 
-        
-- Configuration Options
-    - 
+- HA Manager
+    - Will integrate the HA backend to control devices
 
 

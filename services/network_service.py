@@ -194,8 +194,9 @@ def _mesh_node_details(node, nodes_by_mac):
 
 
 @ui.refreshable
-def device_cards(on_click, selected_device=None):
+def device_cards(on_click, active_device, summary_cards):
     # Display network devices
+    summary_cards.clear()
     if not DEVICE_INFO:
         ui.label('Loading network devices...').classes('text-white text-3xl')
 
@@ -205,28 +206,14 @@ def device_cards(on_click, selected_device=None):
             'grid-cols-[repeat(auto-fit,minmax(145px,1fr))]'
             ):
             for device in DEVICE_INFO:
-                if (device.is_visible and device.dev_i['name'] != selected_device):
-                    device.card(on_click)
+                if device.is_visible:
+                    name = device.dev_i['name']
+                    card = device.card(on_click)
+                    card.set_visibility(name != active_device['name'])
+                    summary_cards[name] = card
 
-def device_info(device, on_close):
-    """Generates additional info for cards"""
-
-    # Content breakdown
-    name = device['name']
-
-    wired_ip = device['wired_ip'] if 'wired_ip' in device else None
-    wired_mac = device['wired_mac'] if 'wired_mac' in device else None
-    
-    wireless_ip = device['wireless_ip'] if 'wireless_ip' in device else None
-    wireless_mac = device['wireless_mac'] if 'wireless_mac' in device else None
-
-    tail_ip = device['tail_ip'] if 'tail_ip' in device else None
-
-    deco_conn = device['deco_connected'] if "deco_connected" in device else None
-    tail_conn = device["tail_connected"] if 'tail_connected' in device else None
-
-    up = device['up'] if 'up' in device else None
-    down = device['down'] if 'down' in device else None
+def device_info(on_close):
+    """Build one detail panel and return the function that fills it in."""
 
     color = 'slategray'
     r,g,b = webcolors.name_to_rgb(color)
@@ -242,15 +229,16 @@ def device_info(device, on_close):
 
         # Header
         with ui.row().classes('w-full items-center justify-between'):
-            ui.label(name).classes('text-2xl font-semibold')
+            name = ui.label().classes('text-2xl font-semibold')
 
         ui.separator().classes('bg-gray-700')
 
         # Speed indicators
+        speed_labels = {}
         with ui.grid(columns=2).classes('w-full gap-2'):
-            for label, value, icon, icon_color in [
-                ('UPLOAD', up, 'arrow-up', 'text-blue-400'),
-                ('DOWNLOAD', down, 'arrow-down', 'text-emerald-400')
+            for key, label, icon, icon_color in [
+                ('up', 'UPLOAD', 'arrow-up', 'text-blue-400'),
+                ('down', 'DOWNLOAD', 'arrow-down', 'text-emerald-400')
             ]:
                 with ui.column().classes(
                     'bg-[#222222] rounded-xl p-3 gap-1'
@@ -261,7 +249,7 @@ def device_info(device, on_close):
                             'text-xs text-gray-400 font-semibold'
                         )
 
-                    ui.label(f'{value} Mbps').classes(
+                    speed_labels[key] = ui.label().classes(
                         'text-xl font-semibold'
                     )
 
@@ -273,33 +261,55 @@ def device_info(device, on_close):
         with ui.column().classes(
             'w-full bg-[#222222] rounded-xl p-3 gap-2'
         ):
-            if wired_ip and wired_mac:
-                with ui.row().classes('w-full items-center justify-between'):
-                    ui.label('WIRED').classes('text-sm font-semibold')
-                    ui.label('Connected' if deco_conn else 'Disconnected').classes(
-                        'text-sm text-green-400' if deco_conn else 'text-red-400'
-                    )
-                ui.label(f'IP: {wired_ip}').classes('text-sm')
-                ui.label(f'MAC: {wired_mac}').classes('text-sm')
+            connections = []
+            for label, ip_key, mac_key, status_key in (
+                ('WIRED', 'wired_ip', 'wired_mac', 'deco_connected'),
+                ('WIRELESS', 'wireless_ip', 'wireless_mac', 'deco_connected'),
+                ('TAILSCALE', 'tail_ip', None, 'tail_connected'),
+            ):
+                with ui.column().classes('w-full gap-2') as section:
+                    separator = ui.separator().classes('bg-gray-700')
+                    with ui.row().classes('w-full items-center justify-between'):
+                        ui.label(label).classes('text-sm font-semibold')
+                        status = ui.label().classes('text-sm')
+                    ip_label = ui.label().classes('text-sm')
+                    mac_label = ui.label().classes('text-sm') if mac_key else None
+                connections.append((section, separator, status, ip_label, mac_label, ip_key, mac_key, status_key))
 
-            if wireless_ip and wireless_mac:
-                ui.separator().classes('bg-gray-700')
-                with ui.row().classes('w-full items-center justify-between'):
-                    ui.label('WIRELESS').classes('text-sm font-semibold')
-                    ui.label('Connected' if deco_conn else 'Disconnected').classes(
-                        'text-sm text-green-400' if deco_conn else 'text-red-400'
-                    )
-                ui.label(f'IP: {wireless_ip}').classes('text-sm')
-                ui.label(f'MAC: {wireless_mac}').classes('text-sm')
+    def show_device(device):
+        if device is None:
+            info_card.set_visibility(False)
+            return
 
-            if tail_ip:
-                ui.separator().classes('bg-gray-700')
-                with ui.row().classes('w-full items-center justify-between'):
-                    ui.label('TAILSCALE').classes('text-sm font-semibold')
-                    ui.label('Connected' if tail_conn else 'Disconnected').classes(
-                        'text-sm text-green-400' if tail_conn else 'text-red-400'
-                    )
-                ui.label(f'IP: {tail_ip}').classes('text-sm')
+        name.set_text(device['name'])
+        for key, label in speed_labels.items():
+            value = device.get(key)
+            label.set_text(f'{value} Mbps' if value is not None else '—')
 
+        # Only put a separator between connections that are actually visible.
+        has_connection = False
+        for section, separator, status, ip_label, mac_label, ip_key, mac_key, status_key in connections:
+            ip = device.get(ip_key)
+            mac = device.get(mac_key) if mac_key else None
+            visible = bool(ip and (not mac_key or mac))
+            section.set_visibility(visible)
+            if not visible:
+                continue
+            separator.set_visibility(has_connection)
+            connected = device.get(status_key)
+            status.set_text('Connected' if connected else 'Disconnected')
+            status.classes(
+                add='text-green-400' if connected else 'text-red-400',
+                remove='text-red-400' if connected else 'text-green-400'
+            )
+            ip_label.set_text(f'IP: {ip}')
+            if mac_label is not None:
+                mac_label.set_text(f'MAC: {mac}')
+            has_connection = True
+
+        info_card.set_visibility(True)
+
+    info_card.set_visibility(False)
     info_card.on("click", on_close)
+    return show_device
 

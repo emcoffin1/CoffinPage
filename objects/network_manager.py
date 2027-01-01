@@ -1,10 +1,13 @@
-from imports import os, time, ui, webcolors
+from math import ceil
+
+from imports import httpx, os, time, ui, webcolors
 import http.client, json
 import pandas as pd
 from .alert_manager import Severity
 from config import (DECO_HOST, DECO_PASSWORD, DECO_USERNAME, 
                     DECO_REQUEST_TIMEOUT_SECONDS, LOGGER, TAILSCALE_API, 
-                    PROJECT_ROOT, ASSET_ROOT, NETWORK_ICON_PX
+                    PROJECT_ROOT, ASSET_ROOT, NETWORK_ICON_PX,
+                    PIHOLE_CLIENT, PIHOLE_PSWD
                     )
 
 try:
@@ -375,6 +378,7 @@ class DeviceCard:
 
         # Init collapsed
         card.on('click', lambda:on_click(self.dev_i))
+        return card
 
 
     def update_card(self, device_info):
@@ -443,3 +447,69 @@ class DeviceCard:
                     if pd.notna(value)
                 }
         return device_info_no_nan
+
+
+class PiHoleManager:
+    def __init__(self, add_notification):
+        self.add_notice = add_notification
+        self.stats = None
+        self.blocking_enabled = None
+        self._blocking_deadline = None
+        self._sid = None
+        self._refresh_failed = False
+
+    async def _authenticate(self):
+        response = await PIHOLE_CLIENT.post("/auth", json={"password": PIHOLE_PSWD})
+        response.raise_for_status()
+        session = response.json()["session"]
+        if not session["valid"] or not session["sid"]:
+            raise ValueError("Pi-hole did not return a valid session")
+        self._sid = session["sid"]
+
+    async def _get(self, path):
+        if PIHOLE_PSWD and not self._sid:
+            await self._authenticate()
+        headers = {"X-FTL-SID": self._sid} if self._sid else {}
+        response = await PIHOLE_CLIENT.get(path, headers=headers)
+        if response.status_code == 401 and self._sid:
+            self._sid = None
+            await self._authenticate()
+            response = await PIHOLE_CLIENT.get(path, headers={"X-FTL-SID": self._sid})
+        response.raise_for_status()
+        return response.json()
+
+    async def current_stats(self):
+        data = (await self._get("/stats/summary"))["queries"]
+        return int(data["blocked"]), float(data["percent_blocked"])
+
+    async def blocking_status(self):
+        data = await self._get("/dns/blocking")
+        status = data["blocking"]
+        timer = data.get("timer")
+        deadline = time.monotonic() + float(timer) if status == "disabled" and timer is not None else None
+        return {"enabled": True, "disabled": False}.get(status), deadline
+
+    async def refresh(self):
+        """Refresh the shared snapshot used by every Network page."""
+        try:
+            stats = await self.current_stats()
+            blocking_enabled, deadline = await self.blocking_status()
+        except (httpx.HTTPError, ValueError, TypeError, KeyError) as error:
+            LOGGER.warning("Pi-hole refresh failed: %s", error)
+            if not self._refresh_failed:
+                self.add_notice(severity=Severity.ERROR, message="Could not refresh Pi-hole")
+            self._refresh_failed = True
+            self.stats = self.blocking_enabled = self._blocking_deadline = None
+            return
+
+        if blocking_enabled is False and self.blocking_enabled is not False:
+            self.add_notice(severity=Severity.INFO, message="Pi-hole is not blocking")
+        self.stats = stats
+        self.blocking_enabled = blocking_enabled
+        self._blocking_deadline = deadline
+        self._refresh_failed = False
+
+    @property
+    def blocking_seconds_remaining(self):
+        if self._blocking_deadline is not None:
+            return max(0, ceil(self._blocking_deadline - time.monotonic()))

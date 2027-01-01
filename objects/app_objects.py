@@ -1,10 +1,12 @@
 
-from .network_manager import NetworkManager
+from .network_manager import NetworkManager, PiHoleManager
 from .temp_card import TempCard, WeatherCard
 from .storage_manager import TempStorageManager
 from .settings_manager import SettingsManager
 from .alert_manager import AlertManager
-from config import SENSOR_SETTINGS, SETTINGS
+from .ha_manager import HomeAssistantCard
+from .file_explorer import FileExplorer
+from config import SENSOR_SETTINGS, SETTINGS, HA_DEVICES
 
 
 
@@ -21,6 +23,7 @@ NOTIFICATIONMANAGER = AlertManager()
 # ===========================================
 
 NETWORK_MANAGER = NetworkManager(NOTIFICATIONMANAGER.add_notification)
+PIHOLE_MANAGER = PiHoleManager(NOTIFICATIONMANAGER.add_notification)
 DEVICE_INFO = []
 
 
@@ -44,9 +47,26 @@ WEATHERCARD = WeatherCard("Outside", "purple", NOTIFICATIONMANAGER.add_notificat
 STORAGEMANAGER = TempStorageManager(add_notification=NOTIFICATIONMANAGER.add_notification)
 
 
+# =================== #
+# HOMEASSISTANT CARDS #
+# =================== #
+
+HA_DECK = [
+    HomeAssistantCard(device_settings=device_setting, add_notification=NOTIFICATIONMANAGER.add_notification)
+    for device_setting in HA_DEVICES
+    ]
+
+
 # ================ #
 # SETTINGS MANAGER #
 # ================ #
 
-SETTINGSMANAGER = SettingsManager(SETTINGS, add_notification=NOTIFICATIONMANAGER.add_notification)
+SETTINGSMANAGER = SettingsManager(
+    SETTINGS, add_notification=NOTIFICATIONMANAGER.add_notification, ha_deck=HA_DECK
+)
 
+# ===== #
+# FILEX #
+# ===== #
+
+FILEMANAGER = FileExplorer()
