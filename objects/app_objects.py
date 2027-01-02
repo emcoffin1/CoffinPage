@@ -37,6 +37,9 @@ SENSORS = {
     for i in SENSOR_SETTINGS
     if i.get("enabled", True)
 }
+# Resolve display names from older firmware, with configured IDs taking precedence.
+SENSOR_ALIASES = {sensor["name"].strip().casefold(): sensor["id"] for sensor in SENSOR_SETTINGS}
+SENSOR_ALIASES.update({sensor["id"].strip().casefold(): sensor["id"] for sensor in SENSOR_SETTINGS})
 WEATHERCARD = WeatherCard("Outside", "purple", NOTIFICATIONMANAGER.add_notification)
 
 

@@ -5,8 +5,9 @@ from config import LOGGER, NETWORK_RESFRESH_RATE_S, local_time
 from objects.app_objects import NETWORK_MANAGER, DEVICE_INFO, NOTIFICATIONMANAGER
 from objects import DeviceCard, Severity
 from services import update_temperature
-from api.esp_api import create_esp_router
+from api.esp_api import LegacyRequestLogger, create_esp_router
 
+app.add_middleware(LegacyRequestLogger)
 app.include_router(create_esp_router(update_temperature))
 
 

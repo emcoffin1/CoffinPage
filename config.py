@@ -1,5 +1,6 @@
 from imports import os, logging, Path, subprocess, json, datetime, ZoneInfo, httpx
 from dotenv import load_dotenv
+from urllib.parse import urlsplit
 
 # {
 #         "id": "server-cpu",
@@ -87,8 +88,12 @@ HA_DEVICES = SETTINGS["HOME_ASSISTANT_DEVICES"]["devices"]
 # PIHOLE
 # ===========================================
 
+PIHOLE_URL = (os.environ.get("PIHOLE_URL", "").strip() or "http://pi.hole/api").rstrip("/")
+if not urlsplit(PIHOLE_URL).path:
+    PIHOLE_URL += "/api"
+
 PIHOLE_CLIENT = httpx.AsyncClient(
-    base_url="http://pi.hole/api",
+    base_url=PIHOLE_URL,
     timeout=5.0
 )
 PIHOLE_PSWD = os.environ.get("PIHOLE_PSWD")
@@ -140,14 +145,6 @@ WEATHER_CODES = {
     99: ["Thunderstorm with heavy hail", "thunderstorms-extreme", "thunderstorms-extreme", "wi-storm-showers", "wi-storm-showers"]
 }
 
-I2C_BUS = 1
-I2C_DEVICE = Path(f'/dev/i2c-{I2C_BUS}')
-I2C_BUS = 1
-I2C_ADDRESS = 0x76
-BEDROOM_TEMPERATURE_OFFSET_F = -5.0
-I2C_TRIED_FLAG = False
-
-
 def weather_html(link: str, size: str = "3rem"):
     return f'<i class="wi {link} forecast-icon" style="font-size: {size};"></i>'
 
@@ -157,8 +154,12 @@ def meteocon_image(icon: str):
 def card_width(units:float, gaps:float) -> str:
     return f'calc({units} * {CARD_WIDTH["value"]} + {gaps} * 1rem)'
 
-def i2c_available() -> bool:
-    return I2C_DEVICE.exists()
+def i2c_available(bus: int) -> bool:
+    try:
+        Path(f"/dev/i2c-{bus}").stat()
+    except FileNotFoundError:
+        return False
+    return True
 
 def git_command(*args):
     return subprocess.run(
