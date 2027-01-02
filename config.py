@@ -34,6 +34,7 @@ BATCH_SIZE = SETTINGS['BATCH_SIZE']
 
 load_dotenv()
 
+HTTPS_ONLY = os.environ.get("HTTPS_ONLY", "false").strip().lower() == "true"
 TERMINAL_CMD_ENABLE = os.environ.get("ENABLE_TERMINAL_CMDS").strip().lower() == "true"
 
 LOG_LEVEL = SETTINGS['LOG_LEVEL']

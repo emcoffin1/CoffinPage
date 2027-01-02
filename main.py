@@ -1,8 +1,9 @@
 from imports import ui, run, app, background_tasks, asyncio
 from config import (
     LOGGER, CARD_COLUMNS,
-    CARD_WIDTH, card_width, FLUSH_INTERVALS, local_time, ASSET_ROOT, TERMINAL_CMD_ENABLE
+    CARD_WIDTH, card_width, FLUSH_INTERVALS, local_time, ASSET_ROOT, TERMINAL_CMD_ENABLE, HTTPS_ONLY
     )
+from api.https_gate import HTTPSGate
 from objects import SENSORS, WEATHERCARD, STORAGEMANAGER, SETTINGSMANAGER, NOTIFICATIONMANAGER, HA_DECK, PIHOLE_MANAGER, FILEMANAGER
 from objects.systemstate_manager import SystemState
 from services import (temperature_validity_loop, weather_update,
@@ -13,6 +14,9 @@ from services import (temperature_validity_loop, weather_update,
 # ========= #
 # File Init #
 # ========= #
+
+if HTTPS_ONLY:
+    app.add_middleware(HTTPSGate)
 
 # Connect over HTTP first so a stalled Safari WebSocket cannot delay the first click.
 app.config.socket_io_js_transports = ['polling', 'websocket']
@@ -994,4 +998,8 @@ def settings_page():
 
 
 if __name__ in {"__main__", "__mp_main__"}:
-    ui.run(title="Coffin Server", host='0.0.0.0', port=8080, viewport="width=device-width, initial-scale=1, viewport-fit=cover")
+    ui.run(
+        title="Coffin Server", host="0.0.0.0", port=8080,
+        viewport="width=device-width, initial-scale=1, viewport-fit=cover",
+        proxy_headers=True, forwarded_allow_ips="127.0.0.1",
+    )
