@@ -1,6 +1,7 @@
 import re
 from enum import StrEnum
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 from imports import json, ui, run, partial, Path
 from config import SETTINGS_PATH, git_command, LOGGER, terminal_command, TERMINAL_CMD_ENABLE
@@ -55,6 +56,7 @@ class SettingsManager:
     def __init__(self, settings, add_notification, *, ha_deck):
         self.settings = settings
         self.ha_deck = ha_deck
+        self._git_lock = Lock()
 
         # Notification manager 
         self.add_notification = add_notification
@@ -528,11 +530,12 @@ class SettingsManager:
         """
         Pushes the new saved settings
         """
-        commit = git_command("commit", "--only", "-m", "Update settings (system initialized)", "--", "settings.json")
-        if commit.returncode != 0:
-            return commit
+        with self._git_lock:
+            commit = git_command("commit", "--only", "-m", "Update settings (system initialized)", "--", "settings.json")
+            if commit.returncode != 0:
+                return commit
 
-        return git_command("push", "origin", "main")     
+            return git_command("push", "origin", "main")
 
     async def push_settings_confirmation(self, refresh):
         """
@@ -563,9 +566,10 @@ class SettingsManager:
         """
         Pulls new settings from git
         """
-        fetch = self._fetch_check()
-        if fetch == 0:
-            print("Pulling settings")
+        with self._git_lock:
+            fetch = git_command("fetch", "origin")
+            if fetch.returncode != 0:
+                return fetch
             return git_command('restore', "--source=origin/main", "--worktree", "--", 'settings.json')
 
 
@@ -595,20 +599,64 @@ class SettingsManager:
             await refresh()
         
     def update_pull(self):
-        """
-        System update, pulls from git
-        Then performs a check to update the card as well
-        """
-        before = git_command('rev-parse', "HEAD")
-        if before.returncode != 0:
-            return before, False
+        """Fast-forward the application without replacing the local settings file."""
+        with self._git_lock:
+            before = git_command("rev-parse", "HEAD")
+            if before.returncode != 0:
+                return before, False
+            fetch = git_command("fetch", "origin", "main")
+            if fetch.returncode != 0:
+                return fetch, False
+            target = git_command("rev-parse", "refs/remotes/origin/main")
+            if target.returncode != 0:
+                return target, False
 
-        result = git_command("pull", "--ff-only", "origin", "main")
-        if result.returncode != 0:
-            return result, False
+            result = self._merge_system_update(before.stdout.strip(), target.stdout.strip())
+            if result.returncode != 0:
+                return result, False
+            after = git_command("rev-parse", "HEAD")
+            return after, before.stdout.strip() != after.stdout.strip()
 
-        after = git_command("rev-parse", "HEAD")
-        return after, before.stdout.strip() != after.stdout.strip()
+    def _merge_system_update(self, before, target):
+        already_current = git_command("merge-base", "--is-ancestor", target, before)
+        if already_current.returncode == 0:
+            return git_command("merge", "--ff-only", target)
+        if already_current.returncode != 1:
+            return already_current
+
+        settings = ("--", "settings.json")
+        changed = git_command("diff", "--quiet", before, target, *settings)
+        if changed.returncode == 0:
+            return git_command("merge", "--ff-only", target)
+        if changed.returncode != 1:
+            return changed
+
+        staged = git_command("diff", "--cached", "--quiet", before, *settings)
+        if staged.returncode not in (0, 1):
+            return staged
+        original_index = before
+        if staged.returncode == 1:
+            snapshot = git_command("write-tree")
+            if snapshot.returncode != 0:
+                return snapshot
+            original_index = snapshot.stdout.strip()
+
+        # Match the incoming settings entry in Git's index only. Git can then
+        # fast-forward the other paths without checking out settings.json.
+        prepared = git_command("restore", f"--source={target}", "--staged", *settings)
+        if prepared.returncode != 0:
+            return prepared
+
+        merge = restored = None
+        try:
+            merge = git_command("merge", "--ff-only", target)
+        finally:
+            if staged.returncode == 1 or merge is None or merge.returncode != 0:
+                restored = git_command("restore", f"--source={original_index}", "--staged", *settings)
+                if restored.returncode != 0:
+                    LOGGER.error("Could not restore the settings index entry: %s", restored.stderr)
+
+        return restored if restored is not None and restored.returncode != 0 else merge
          
         
     async def update_confirmation(self, refresh):
