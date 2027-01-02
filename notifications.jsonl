@@ -109,3 +109,21 @@
 {"id": "005fab96-5471-41be-a6ce-7d38d01244b6", "time": "2026-12-31T23:56:53.169971-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
 {"id": "e81f31da-00d7-4553-9bea-49b7363ff665", "time": "2026-12-31T23:56:53.170462-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
 {"id": "0095c5bf-cc62-4280-a9a9-0ddc878cb6bb", "time": "2026-12-31T23:56:53.170558-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "6a79c044-f6c0-4861-b64f-744987b15804", "time": "2027-01-01T12:58:39.975693-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "e1b90c10-c256-433d-bb21-2bffa332e1b5", "time": "2027-01-01T12:58:39.976093-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "33b8a18b-5079-459e-bf79-45ef67eaf292", "time": "2027-01-01T12:58:39.982763-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "600b68c4-9d29-43c1-9ef2-65f5bc229f73", "time": "2027-01-01T13:33:08.780359-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "73755a56-22d6-439b-afe7-4c4816b52469", "time": "2027-01-01T13:33:08.780700-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "65428143-f44b-4b90-8e3b-fd8e786a4928", "time": "2027-01-01T13:33:08.780816-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "d8e8e191-672b-4d7c-a786-6e40b41d6cac", "time": "2027-01-01T13:34:27.875602-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "336fc9cf-5758-46f6-a08c-bfa63512b294", "time": "2027-01-01T13:34:27.876156-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "2062c6e0-95a5-47e6-a939-f81f7c114e8a", "time": "2027-01-01T13:34:27.876311-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "dd2761f6-e87f-4fbf-8362-3975ee4cafae", "time": "2027-01-01T13:36:30.074887-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "1537fda4-0203-4c5f-897c-dabfba800655", "time": "2027-01-01T13:36:30.075415-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "c7efe246-fcd6-4b0a-9e8e-a444cbd96154", "time": "2027-01-01T13:36:30.075524-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "c17a7731-b04f-4e25-911d-4f39189aee2f", "time": "2027-01-01T15:06:37.993060-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": true}
+{"id": "3213a39c-bf99-4017-b1ba-d0e8b424434a", "time": "2027-01-01T15:06:37.993532-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": true}
+{"id": "a90af480-922d-45db-9cd0-4a9df88bcc1c", "time": "2027-01-01T15:06:37.993636-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": true}
+{"id": "0d3c6e25-36cb-400b-853d-98e7069c0c1c", "time": "2027-01-01T19:22:50.555808-08:00", "severity": 30, "message": "Bedroom Invalid", "acknowledged": false}
+{"id": "384d293d-f034-4708-addd-b388c75a2c57", "time": "2027-01-01T19:22:50.556201-08:00", "severity": 30, "message": "Kitchen Invalid", "acknowledged": false}
+{"id": "609973a1-f280-45e4-881d-a3c3b660c986", "time": "2027-01-01T19:22:50.556303-08:00", "severity": 30, "message": "Living Room Invalid", "acknowledged": false}

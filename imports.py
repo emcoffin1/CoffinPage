@@ -8,6 +8,7 @@ import sqlite3
 import threading
 import subprocess
 import httpx
+import psutil
 from uuid import uuid4
 from enum import IntEnum
 from smbus2 import SMBus

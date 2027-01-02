@@ -1,9 +1,10 @@
 from imports import ui, run, app, background_tasks, asyncio
 from config import (
     LOGGER, CARD_COLUMNS,
-    CARD_WIDTH, card_width, FLUSH_INTERVALS, local_time, ASSET_ROOT
+    CARD_WIDTH, card_width, FLUSH_INTERVALS, local_time, ASSET_ROOT, TERMINAL_CMD_ENABLE
     )
 from objects import SENSORS, WEATHERCARD, STORAGEMANAGER, SETTINGSMANAGER, NOTIFICATIONMANAGER, HA_DECK, PIHOLE_MANAGER, FILEMANAGER
+from objects.systemstate_manager import SystemState
 from services import (temperature_validity_loop, weather_update,
                         network_refresh_loop, device_info, device_cards, mesh_nodes, local_temperature_loop)
 
@@ -885,17 +886,71 @@ def devices_page():
 @ui.page("/storage")
 def storage_page():
     header()
-
+    filex_status = None
+    changing_filex = False
 
     with ui.column().classes(
         'dashboard-page w-full items-center gap-3'
     ):
+        with ui.row().classes('w-full items-center justify-between gap-2'):
+            ui.label('Storage').classes('text-2xl font-semibold text-white')
+            with ui.row().classes(
+                'items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-3 py-2'
+            ):
+                with ui.column().classes('gap-0'):
+                    ui.label('FileX').classes('text-sm font-medium text-white')
+                    status_label = ui.label('Checking status…').classes('text-xs text-slate-400')
+                filex_toggle = ui.switch(value=None).props(
+                    'dark dense color=teal-4 aria-label="FileX server power"'
+                )
 
         with ui.card().classes(
             'w-full bg-slate-900 p-0 overflow-hidden'
         ):
 
-            FILEMANAGER.render()
+            explorer = FILEMANAGER.render()
+            stopped_message = ui.label('FileX is stopped.').classes('p-4 text-sm text-slate-400')
+            stopped_message.set_visibility(False)
+
+    async def refresh_filex_status(*, after_command=False):
+        nonlocal filex_status
+        active = await FILEMANAGER.read_service_status()
+        if changing_filex and not after_command:
+            return
+
+        previous_status = filex_status
+        filex_status = active
+        filex_toggle.set_value(filex_status)
+        filex_toggle.set_enabled(TERMINAL_CMD_ENABLE and filex_status is not None)
+        status_label.set_text({True: 'Running', False: 'Stopped'}.get(filex_status, 'Status unavailable'))
+        explorer.set_visibility(filex_status is not False)
+        stopped_message.set_visibility(filex_status is False)
+        if previous_status is False and filex_status is True:
+            ui.navigate.reload()
+
+    async def poll_filex():
+        if not changing_filex:
+            await refresh_filex_status()
+
+    async def toggle_filex(event):
+        nonlocal changing_filex
+        if changing_filex or not TERMINAL_CMD_ENABLE or not isinstance(event.args, bool):
+            return
+
+        changing_filex = True
+        filex_toggle.disable()
+        status_label.set_text('Starting…' if event.args else 'Stopping…')
+        try:
+            success = await FILEMANAGER.enable_filex(event.args)
+            await refresh_filex_status(after_command=True)
+            if not success or filex_status is not event.args:
+                ui.notify('Could not confirm the FileX change. Check the server logs.', type='negative')
+        finally:
+            changing_filex = False
+
+    # Browser input sends a command, while status updates only move the indicator.
+    filex_toggle.on('update:model-value', toggle_filex, [None])
+    ui.timer(5, poll_filex)
 
     navigation("Storage")
 
@@ -911,34 +966,29 @@ def settings_page():
         # Heading
         ui.label('Settings').classes('text-3xl font-bold text-white')
 
-        # Settings primary container
-        # Device configuration side
-        # with ui.element('div').style(
-        #     f'width: min(100%, {card_width(5,4)})'
-        # ).classes(f'max-w-[{card_width(5,4)}] gap-4'):
-        
         with ui.element('div').classes(
-                    f'flex flex-col gap-4'
-                ).style(f'width: min(100%, {card_width(5,4)})'):
-        
+            'grid w-full grid-cols-1 items-start gap-4 '
+            'md:grid-cols-[minmax(15rem,1fr)_minmax(0,2.5fr)]'
+        ).style(f'max-width: calc({card_width(5,4)} + 19rem);'):
+            with ui.column().classes('order-2 w-full min-w-0 gap-2 md:order-1'):
+                SystemState().render()
 
-            # Applicaiton Settings dropdown 
-            with ui.expansion("Application settings", icon="settings", value=False).classes(
-                "w-full min-w-0 overflow-hidden rounded-[40px] "
-                "border-2 border-teal-500/40 bg-slate-900 text-white shadow-lg"
-            ).props('dark header-class=section-banner :model-value=null'):
-                with ui.column().classes("w-full gap-2 p-4"):
-                    SETTINGSMANAGER.setting_card()
+            with ui.column().classes('order-1 w-full min-w-0 gap-4 md:order-2'):
+                with ui.expansion("Application settings", icon="settings", value=False).classes(
+                    "w-full min-w-0 overflow-hidden rounded-[40px] "
+                    "border-2 border-teal-500/40 bg-slate-900 text-white shadow-lg"
+                ).props('dark header-class=section-banner :model-value=null'):
+                    with ui.column().classes("w-full gap-2 p-4"):
+                        SETTINGSMANAGER.setting_card()
 
-            # Update check
-            with ui.expansion("Update check", icon="system_update_alt", value=False).classes(
-                "w-full min-w-0 overflow-hidden rounded-[40px] "
-                "border-2 border-teal-500/40 bg-slate-900 text-white shadow-lg"
-            ).props('dark header-class=section-banner :model-value=null'):
-                with ui.column().classes("w-full gap-2 p-4"):
-                    SETTINGSMANAGER.update_card()
+                with ui.expansion("Update check", icon="system_update_alt", value=False).classes(
+                    "w-full min-w-0 overflow-hidden rounded-[40px] "
+                    "border-2 border-teal-500/40 bg-slate-900 text-white shadow-lg"
+                ).props('dark header-class=section-banner :model-value=null'):
+                    with ui.column().classes("w-full gap-2 p-4"):
+                        SETTINGSMANAGER.update_card()
 
-            SETTINGSMANAGER.power_card()
+                SETTINGSMANAGER.power_card()
 
     navigation("Settings")
 

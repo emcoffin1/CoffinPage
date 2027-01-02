@@ -1,6 +1,16 @@
 from imports import os, logging, Path, subprocess, json, datetime, ZoneInfo, httpx
 from dotenv import load_dotenv
 
+# {
+#         "id": "server-cpu",
+#         "name": "Server",
+#         "color": "orange",
+#         "enabled": true,
+#         "source": {
+#             "type": "cpu"
+#         },
+#         "interval_seconds": 30
+#     }
 
 PROJECT_ROOT = Path(__file__).resolve().parents[0]
 ASSET_ROOT = PROJECT_ROOT / "assets"

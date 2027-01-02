@@ -32,15 +32,5 @@
             "type": "remote"
         },
         "offset_f": 0
-    },
-    {
-        "id": "server-cpu",
-        "name": "Server",
-        "color": "orange",
-        "enabled": true,
-        "source": {
-            "type": "cpu"
-        },
-        "interval_seconds": 30
     }
 ]

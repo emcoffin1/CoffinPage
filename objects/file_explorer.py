@@ -1,10 +1,13 @@
-from imports import json, ui
-from config import FILEX_TOKEN, FILEX_URL
+from imports import asyncio, json, ui, run
+from config import FILEX_TOKEN, FILEX_URL, LOGGER, TERMINAL_CMD_ENABLE, terminal_command
 
 
 class FileExplorer:
+    service_unit = "filex.service"
+
     def __init__(self):
-        pass
+        self.service_active = None
+        self._service_lock = asyncio.Lock()
 
     def render(self):
         config = {
@@ -68,3 +71,33 @@ class FileExplorer:
         """)
 
         return container
+
+
+    async def read_service_status(self):
+        try:
+            result = await run.io_bound(
+                terminal_command, "/usr/bin/systemctl", "is-active", "--quiet", self.service_unit
+            )
+            self.service_active = {0: True, 3: False}.get(result.returncode)
+        except OSError as error:
+            LOGGER.warning("Could not read FileX service status: %s", error)
+            self.service_active = None
+        return self.service_active
+
+    async def enable_filex(self, position):
+        if not TERMINAL_CMD_ENABLE:
+            return False
+
+        action = "start" if position else "stop"
+        async with self._service_lock:
+            try:
+                result = await run.io_bound(
+                    terminal_command, "sudo", "-n", "--", "/usr/bin/systemctl", action, self.service_unit
+                )
+            except OSError as error:
+                LOGGER.warning("Could not %s FileX: %s", action, error)
+                return False
+            if result.returncode != 0:
+                LOGGER.warning("Could not %s FileX (exit %s)", action, result.returncode)
+                return False
+            return True

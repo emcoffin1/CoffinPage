@@ -382,12 +382,12 @@ class WeatherCard:
                         # humidity
                         with ui.row().classes(f'w-full justify-center items-center flex-nowrap'):
                             ui.html('<i class="wi wi-humidity"></i>').classes('weather-metric-icons')
-                            self.cur_humidity = ui.label(text=f'{self.c_df["humidity"]}%').classes('weather-metric-value')
+                            self.cur_humidity = ui.label(text=f'{self.c_df["humidity"]:.0f}%').classes('weather-metric-value')
 
                         # preci
                         with ui.row().classes(f'w-full justify-center items-center flex-nowrap'):
                             ui.html('<i class="wi wi-rain"></i>').classes('weather-metric-icons')
-                            self.cur_precipitation = ui.label(text=f'{self.c_df['precipitation']}%').classes('weather-metric-value')
+                            self.cur_precipitation = ui.label(text=f'{self.c_df["precipitation"]:.1f} in').classes('weather-metric-value')
                             
                         # wind
                         with ui.row().classes(f'w-full justify-center items-center flex-nowrap'):

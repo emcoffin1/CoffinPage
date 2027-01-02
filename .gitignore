@@ -1,4 +1,16 @@
+# Python
 .venv/
-.env
 __pycache__/
+*.pyc
+
+# Environment variables
+.env
+.env.*
+!.env.example
 EnvironVariables.md
+
+# Runtime data
+data/
+notifications.jsonl
+.cache.sqlite*
+.nicegui/
