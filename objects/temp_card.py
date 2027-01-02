@@ -1,6 +1,7 @@
 from imports import ui, time, webcolors
 from config import (
-    LOGGER, LAT, LON, TIME_ZONE, WEATHER_CODES, weather_html, meteocon_image, CARD_WIDTH
+    LOGGER, LAT, LON, TIME_ZONE, WEATHER_CODES, weather_html, meteocon_image, CARD_WIDTH,
+    TEMP_VALIDITY_TIMEOUT_SEC
     )
 import openmeteo_requests
 from retry_requests import retry
@@ -38,7 +39,6 @@ class TempCard:
         self.disabled = False
 
         # Invalid since timer
-        self.validit_timeout_sec = 45       # Time before invalid
         self.invalid_timer_sec = 0          # Actual timer display
         self._last_displayed_time = None    # Storage device
         self.last_recieved_time = time.monotonic()
@@ -141,7 +141,7 @@ class TempCard:
         elapsed = time.monotonic() - self.last_recieved_time
         
         # Check if invalid
-        if elapsed >= self.validit_timeout_sec:
+        if elapsed >= TEMP_VALIDITY_TIMEOUT_SEC["value"]:
             # Notification logger, should run only once per failure
             if self.is_valid:
                 self.add_notification(severity=Severity.WARNING, message=f"{self.sensor_name} invalid")

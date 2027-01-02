@@ -57,6 +57,11 @@
             150
         ]
     },
+    "TEMP_VALIDITY_TIMEOUT_SEC": {
+        "value": 90,
+        "desc": "Seconds without a new reading before a temperature card is marked invalid",
+        "opt": []
+    },
     "CARD_COLUMNS": {
         "value": 4,
         "desc": "Number of sensors in a single row",
